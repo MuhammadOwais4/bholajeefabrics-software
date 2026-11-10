@@ -16,7 +16,7 @@ const expenseSchema = new mongoose.Schema(
     type: { 
       type: String,
       required: true,
-      enum: ["EXPENSE ACCOUNT", "Purchases","Accessories"],
+      enum: ["EXPENSE ACCOUNT", "Purchases"],
       default: "EXPENSE ACCOUNT",
     },
     parentAccount: {

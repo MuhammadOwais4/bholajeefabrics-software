@@ -1,169 +1,218 @@
 const User = require('../models/User');
+const Shop = require('../models/Shop');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 
-// ─── SIGNUP ───────────────────────────────────────────────────────────────────
+const VALID_ROLES = ['user', 'admin', 'developer'];
+const isDeveloper = (req) => req.user && req.user.role === 'developer';
+const isAdmin = (req) => req.user && ['admin', 'developer'].includes(req.user.role);
+
 exports.signup = async (req, res) => {
   try {
-    const { username, email, password, role } = req.body;
+    const { username, email, password, role, shopId } = req.body;
 
-    // Required fields check
+    // Only an admin/developer can create users. (Exception: very first user of a fresh database.)
+    const totalUsers = await User.countDocuments();
+    if (totalUsers > 0 && !isAdmin(req)) {
+      return res.status(403).json({ message: 'Permission denied' });
+    }
+
     if (!username || !email || !password) {
       return res.status(400).json({ message: 'Username, email, and password are required' });
     }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password kam az kam 6 characters ka ho' });
+    }
 
-    // Email format validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       return res.status(400).json({ message: 'Invalid email format' });
     }
 
-    // Password length check
-    if (password.length < 6) {
-      return res.status(400).json({ message: 'Password must be at least 6 characters' });
-    }
-
-    // Role validation
-    const validRoles = ['user', 'admin', 'developer'];
-    if (role && !validRoles.includes(role)) {
+    if (role && !VALID_ROLES.includes(role)) {
       return res.status(400).json({ message: 'Invalid role' });
     }
-
-    // Duplicate email check
-    const existingEmail = await User.findOne({ email });
-    if (existingEmail) {
-      return res.status(400).json({ message: 'Email already exists' });
+    const finalRole = role || 'user';
+    if (finalRole === 'developer') {
+      return res.status(403).json({ message: 'Permission denied' });
+    }
+    if (finalRole === 'admin' && totalUsers > 0 && !isDeveloper(req)) {
+      return res.status(403).json({ message: 'Permission denied' });
     }
 
-    // Duplicate username check
-    const existingUsername = await User.findOne({ username });
-    if (existingUsername) {
-      return res.status(400).json({ message: 'Username already exists' });
+    let finalShop = null;
+    if (finalRole === 'user') {
+      if (!shopId || !mongoose.isValidObjectId(shopId) || !(await Shop.findById(shopId))) {
+        return res.status(400).json({ message: 'Permission denied' });
+      }
+      finalShop = shopId;
     }
 
-    // Hash password
+    if (await User.findOne({ email })) return res.status(400).json({ message: 'Email already exists' });
+    if (await User.findOne({ username })) return res.status(400).json({ message: 'Username already exists' });
+
     const hashedPassword = await bcrypt.hash(password, 12);
-
-    // Create user
-    const user = new User({
-      username,
-      email,
-      password: hashedPassword,
-      role: role || 'user',
-    });
-
-    await user.save();
+    const user = await User.create({ username, email, password: hashedPassword, role: finalRole, shopId: finalShop });
 
     res.status(201).json({
       message: 'User created successfully',
       role: user.role,
       userId: user._id,
+      shopId: user.shopId
     });
   } catch (error) {
-    console.error('Signup error:', error);
+    console.error('Error creating user:', error);
     res.status(500).json({ message: 'Error creating user', error: error.message });
   }
 };
 
-// ─── LOGIN ────────────────────────────────────────────────────────────────────
 exports.login = async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    // Required fields check
-    if (!username || !password) {
-      return res.status(400).json({ message: 'Username and password are required' });
-    }
-
-    // Find user by username
     const user = await User.findOne({ username });
-    if (!user) {
-      return res.status(401).json({ message: 'Invalid username or password' });
+    if (!user || user.isActive === false) {
+      return res.status(401).json({ message: 'Authentication failed' });
     }
 
-    // Password verify karo (yeh pehle missing tha!)
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      return res.status(401).json({ message: 'Invalid username or password' });
+    const isMatch = await bcrypt.compare(password || '', user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Authentication failed' });
     }
 
-    // JWT token — 10 minutes expire
+    let shop = null;
+    if (user.shopId) shop = await Shop.findById(user.shopId);
+    if (user.role === 'user' && (!shop || shop.isActive === false)) {
+      return res.status(403).json({ message: 'Is user ki shop active nahi hai' });
+    }
+
     const token = jwt.sign(
-      { userId: user._id, role: user.role },
+      { userId: user._id, role: user.role, shopId: user.shopId ? String(user.shopId) : null },
       process.env.SECURE_KEY,
-      { expiresIn: '1m' }
+      { expiresIn: '12h' }
     );
 
     res.json({
-      message: 'Login successful',
       token,
       role: user.role,
       userId: user._id,
-      expiresIn: 600, // seconds — frontend ke liye
+      username: user.username,
+      shopId: user.shopId || null,
+      shopName: shop ? shop.name : null
     });
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('Error logging in:', error);
     res.status(500).json({ message: 'Error logging in', error: error.message });
   }
 };
 
-// ─── GET ALL USERS ────────────────────────────────────────────────────────────
+// admin: list users (with shop name)
 exports.getUsers = async (req, res) => {
   try {
-    const users = await User.find({}, '-password'); // password exclude
+    const filter = isDeveloper(req) ? {} : { role: { $ne: 'developer' } };
+    const users = await User.find(filter, '-password').populate('shopId', 'name').sort({ createdAt: -1 });
     res.json(users);
   } catch (error) {
-    console.error('Get users error:', error);
+    console.error('Error fetching users:', error);
     res.status(500).json({ message: 'Error fetching users', error: error.message });
   }
 };
 
-// ─── TOKEN REFRESH ────────────────────────────────────────────────────────────
-// Frontend yeh call karega jab user active ho aur token expire hone wala ho
-exports.refreshToken = async (req, res) => {
+// logged-in user changes OWN password
+exports.changePassword = async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'No token provided' });
+    const { oldPassword, newPassword } = req.body;
+    if (!oldPassword || !newPassword) return res.status(400).json({ message: 'Old aur new password dono do' });
+    if (newPassword.length < 6) return res.status(400).json({ message: 'Naya password kam az kam 6 characters ka ho' });
+
+    const user = await User.findById(req.user.userId);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (!(await bcrypt.compare(oldPassword, user.password))) {
+      return res.status(400).json({ message: 'Old password galat hai' });
     }
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+    res.json({ message: 'Password change ho gaya' });
+  } catch (error) {
+    res.status(500).json({ message: 'Error changing password', error: error.message });
+  }
+};
 
-    const oldToken = authHeader.split(' ')[1];
+// admin: reset ANY user's password (no old password needed)
+exports.resetPassword = async (req, res) => {
+  try {
+    const { newPassword } = req.body;
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ message: 'Naya password kam az kam 6 characters ka ho' });
+    }
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (user.role === 'developer' && !isDeveloper(req)) return res.status(403).json({ message: 'Edit only developer allowed' });
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+    res.json({ message: `${user.username} ka password change ho gaya` });
+  } catch (error) {
+    res.status(500).json({ message: 'Error resetting password', error: error.message });
+  }
+};
 
-    // Purana token verify karo (expired bhi allow — sirf signature check)
-    let decoded;
-    try {
-      decoded = jwt.verify(oldToken, process.env.SECURE_KEY);
-    } catch (err) {
-      if (err.name === 'TokenExpiredError') {
-        // Expired token se bhi userId/role nikal sakte hain
-        decoded = jwt.decode(oldToken);
-      } else {
-        return res.status(401).json({ message: 'Invalid token' });
+// admin: change a user's shop / active status
+exports.updateUser = async (req, res) => {
+  try {
+    const { shopId, isActive, username, email } = req.body;
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (user.role === 'developer' && !isDeveloper(req)) return res.status(403).json({ message: 'Edit only developer allowed' });
+
+    if (username !== undefined || email !== undefined) {
+      if (!isDeveloper(req)) return res.status(403).json({ message: 'Edit only developer allowed' });
+      if (username !== undefined) {
+        const u = String(username).trim();
+        if (!u) return res.status(400).json({ message: 'Username khali nahi ho sakta' });
+        if (await User.findOne({ username: u, _id: { $ne: user._id } })) return res.status(400).json({ message: 'Username already exists' });
+        user.username = u;
+      }
+      if (email !== undefined) {
+        const e = String(email).trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return res.status(400).json({ message: 'Invalid email format' });
+        if (await User.findOne({ email: e, _id: { $ne: user._id } })) return res.status(400).json({ message: 'Email already exists' });
+        user.email = e;
       }
     }
 
-    // User DB mein exist karta hai check karo
-    const user = await User.findById(decoded.userId, '-password');
-    if (!user) {
-      return res.status(401).json({ message: 'User not found' });
+    if (shopId !== undefined) {
+      if (shopId && !(mongoose.isValidObjectId(shopId) && (await Shop.findById(shopId)))) {
+        return res.status(400).json({ message: 'Invalid shop' });
+      }
+      if (user.role === 'user' && !shopId) return res.status(400).json({ message: 'Permission denied' });
+      user.shopId = shopId || null;
     }
-
-    // Naya token banao
-    const newToken = jwt.sign(
-      { userId: user._id, role: user.role },
-      process.env.SECURE_KEY,
-      { expiresIn: '1m' }
-    );
-
-    res.json({
-      message: 'Token refreshed',
-      token: newToken,
-      role: user.role,
-      userId: user._id,
-      expiresIn: 600,
-    });
+    if (isActive !== undefined) {
+      if (String(user._id) === String(req.user.userId) && !isActive) {
+        return res.status(400).json({ message: 'Permission denied' });
+      }
+      user.isActive = !!isActive;
+    }
+    await user.save();
+    res.json({ message: 'User updated' });
   } catch (error) {
-    console.error('Refresh token error:', error);
-    res.status(500).json({ message: 'Error refreshing token', error: error.message });
+    res.status(500).json({ message: 'Error updating user', error: error.message });
+  }
+};
+
+// developer only: user delete
+exports.deleteUser = async (req, res) => {
+  try {
+    if (!isDeveloper(req)) return res.status(403).json({ message: 'Permission denied' });
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (String(user._id) === String(req.user.userId)) {
+      return res.status(400).json({ message: 'Permission denied' });
+    }
+    await User.deleteOne({ _id: user._id });
+    res.json({ message: `${user.username} deleted done` });
+  } catch (error) {
+    res.status(500).json({ message: 'Error deleting user', error: error.message });
   }
 };

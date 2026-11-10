@@ -1,15 +1,16 @@
+const { withTransactionFlag, accountHasTransactions, LOCK_MESSAGE, needShop } = require("./_transactionGuard")
 const Asset = require("../../models/chart-of-accounts/Asset")
 const { eventNames } = require("../../models/chart-of-accounts/Asset")
-const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
 
 // Get all assets
 const getAllAssets = async (req, res) => {
   try {
+    if (needShop(req, res)) return
     const assets = await Asset.find({ isActive: true }).sort({ code: 1 })
     res.json({
       success: true,
       count: assets.length,
-      data: assets,
+      data: await withTransactionFlag(req, assets),
     })
   } catch (error) {
     res.status(500).json({
@@ -43,54 +44,27 @@ const getAssetById = async (req, res) => {
   }
 }
 
+// Create new asset
 const createAsset = async (req, res) => {
   try {
     const { code, name, type, description } = req.body
 
-    // Code duplicate check
-    const existingCode = await Asset.findOne({ code })
-    if (existingCode) {
+    // Check if code already exists
+    const existingAsset = await Asset.findOne({ code })
+    if (existingAsset) {
       return res.status(400).json({
         success: false,
         message: "Asset code already exists",
       })
     }
 
-    // Step 1 — Exact duplicate check
-    const duplicate = await checkDuplicateName(Asset, name)
-    if (duplicate) {
-      return res.status(400).json({
-        success: false,
-        message: `"${name.trim()}" already exists. Try "${duplicate.suggestedName}" instead.`,
-        suggestedName: duplicate.suggestedName,
-        existingAsset: {
-          code: duplicate.existingItem.code,
-          name: duplicate.existingItem.name,
-          type: duplicate.existingItem.type,
-        },
-      })
-    }
+    const asset = new Asset({
+      code,
+      name,
+      type,
+      description,
+    })
 
-    // Step 2 — Similar/fuzzy check (NAVEED TANOLI vs naveed tandou)
-    if (!req.body.forceCreate) {
-      const allAssets = await Asset.find({ isActive: true })
-      const similarItems = findSimilarNames(name, allAssets)
-
-      if (similarItems.length > 0) {
-        return res.status(400).json({
-          success: false,
-          message: "Similar accounts already exist. Please verify before creating.",
-          isSimilarWarning: true,
-          similarItems: similarItems.map((a) => ({
-            code: a.code,
-            name: a.name,
-            type: a.type,
-          })),
-        })
-      }
-    }
-
-    const asset = new Asset({ code, name: name.trim(), type, description })
     const savedAsset = await asset.save()
     res.status(201).json({
       success: true,
@@ -105,7 +79,6 @@ const createAsset = async (req, res) => {
     })
   }
 }
-
 
 // Update asset
 const updateAsset = async (req, res) => {
@@ -156,6 +129,10 @@ const updateAsset = async (req, res) => {
 // Delete asset (soft delete)
 const deleteAsset = async (req, res) => {
   try {
+    const toDelete = await Asset.findById(req.params.id)
+    if (toDelete && (await accountHasTransactions(req, toDelete))) {
+      return res.status(400).json({ success: false, message: LOCK_MESSAGE })
+    }
     const asset = await Asset.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true })
 
     if (!asset) {

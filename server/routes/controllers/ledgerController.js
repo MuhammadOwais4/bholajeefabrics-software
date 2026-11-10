@@ -12,9 +12,11 @@ const PurchasesDiscount = require("../models/Purchases-discount")
 const { SupplierPaymentVoucher } = require("../models/Supplierpaymentvouchers")
 const { CustomerReceiptVoucher } = require("../models/CustomerReceiptVoucher")
 const OverheadVoucher = require("../models/Overheadcategory")
+const OpeningBalance = require("../models/OpeningBalance")
+
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// HARDCODED TAX ACCOUNTS
+// ✅ HARDCODED TAX ACCOUNTS
 // ═══════════════════════════════════════════════════════════════════════════════
 const HARDCODED_TAX_ACCOUNTS = [
   { code: "TAX-0025-PAY", name: "Withholding Tax 0.25% Payable", type: "TAX-WHT-PAYABLE", fullName: "TAX-0025-PAY - WHT 0.25% Payable", category: "Liabilities", normalBalance: "credit", balance: 0, rate: 0.0025 },
@@ -35,7 +37,7 @@ function isTaxAccount(code, name) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// STRICT matchAccount
+// ✅ STRICT matchAccount
 // ═══════════════════════════════════════════════════════════════════════════════
 function matchAccount(value, code, name) {
   if (!value || (!code && !name)) return false
@@ -53,19 +55,29 @@ function matchAccount(value, code, name) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// matchAccruedAccount
+// ✅ matchAccruedAccount — ACCRUED-EXPENSE account ke liye flexible matching
+// OHV mein account field mein code ya _id store ho sakta hai
+// Isliye: code match, name match, _id match, ya accountName match
 // ═══════════════════════════════════════════════════════════════════════════════
 function matchAccruedAccount(ohv, accountCode, accountName) {
+  // ohv.account     = selected value (code, _id, or name)
+  // ohv.accountCode = saved account code
+  // ohv.accountName = saved account name
   const crAccount  = (ohv.account     || "").toString().toLowerCase().trim()
   const crCode     = (ohv.accountCode || "").toString().toLowerCase().trim()
   const crName     = (ohv.accountName || "").toString().toLowerCase().trim()
   const targetCode = (accountCode || "").toLowerCase().trim()
   const targetName = (accountName || "").toLowerCase().trim()
 
+  // Direct code match
   if (targetCode && crCode && crCode === targetCode) return true
+  // Direct name match
   if (targetName && crName && crName === targetName) return true
+  // account field matches code
   if (targetCode && crAccount && crAccount === targetCode) return true
+  // account field matches name
   if (targetName && crAccount && crAccount === targetName) return true
+  // Partial name match (>=5 chars)
   if (targetName.length >= 5 && crName.length >= 5 && (crName.includes(targetName) || targetName.includes(crName))) return true
   if (targetCode.length >= 4 && crCode.length >= 4 && (crCode.includes(targetCode) || targetCode.includes(crCode))) return true
   return false
@@ -100,6 +112,7 @@ const getAllAccounts = async (req, res) => {
     if (purchaseDiscountCount > 0)
       allAccounts.push({ code: "PURCH-DISC", name: "PURCHASES DISCOUNT", type: "PURCHASES DISCOUNT", balance: 0, fullName: "PURCH-DISC - PURCHASES DISCOUNT", category: "Revenue", normalBalance: "credit" })
 
+    // ✅ OHV-EXP hardcoded overhead expenses account
     const ohvCount = await OverheadVoucher.countDocuments({ status: { $in: ["SAVED", "POSTED"] } })
     if (ohvCount > 0) {
       allAccounts.push({
@@ -118,6 +131,10 @@ const getAllAccounts = async (req, res) => {
       HARDCODED_TAX_ACCOUNTS.filter(t => t.type === "TAX-ADVANCE").forEach(t => allAccounts.push({ ...t }))
     }
 
+    const openingRows = await OpeningBalance.find({}).lean()
+    const openingMap = {}
+    openingRows.forEach((o) => { openingMap[`${o.accountCategory}::${o.accountCode}`] = o })
+
     for (const account of allAccounts) {
       try {
         const searchCriteria = account.code === "SALES-DISC" || account.code === "PURCH-DISC"
@@ -125,14 +142,18 @@ const getAllAccounts = async (req, res) => {
           : { accountCode: account.code }
         const ledgerEntries = await Ledger.find(searchCriteria)
           .sort({ date: 1, createdAt: 1 }).select("debit credit balance").lean()
-        if (ledgerEntries.length > 0)
+        if (ledgerEntries.length > 0) {
           account.balance = ledgerEntries[ledgerEntries.length - 1].balance || 0
+        } else {
+          const ob = openingMap[`${account.category}::${account.code}`]
+          if (ob) account.balance = account.normalBalance === "debit" ? ob.debit - ob.credit : ob.credit - ob.debit
+        }
       } catch (err) {
         console.error(`❌ Balance error for ${account.code}:`, err.message)
       }
     }
 
-allAccounts.sort((a, b) => String(a.code || "").localeCompare(String(b.code || "")))
+    allAccounts.sort((a, b) => a.code.localeCompare(b.code))
     console.log(`📊 Returning ${allAccounts.length} accounts`)
     res.status(200).json({ success: true, count: allAccounts.length, data: allAccounts })
   } catch (error) {
@@ -195,18 +216,11 @@ const getAccountLedger = async (req, res) => {
 
     // ══════════════════════════════════════════════════════════════════════════
     // 1. VOUCHERS
-    // ✅ FIX: Sale/Purchase type vouchers exclude karo — woh Section 5,6,7,8
-    //         mein Sale/Product models se directly handle ho rahe hain.
-    //         Agar Voucher model mein bhi wahi entries hain toh DOUBLE entry hogi.
     // ══════════════════════════════════════════════════════════════════════════
     if (!isDiscountAccount && !isTaxAcc) {
-      const SALE_PURCHASE_VOUCHER_TYPES = ["Sale", "Purchase", "Sale Return", "Purchase Return"]
-
       const vouchers = await Voucher.find({
         voucherDate: { $gte: from, $lte: to },
         status: { $ne: "cancelled" },
-        // ✅ KEY FIX: Sale aur Purchase type vouchers yahan se exclude karo
-        voucherType: { $nin: SALE_PURCHASE_VOUCHER_TYPES },
       }).sort({ voucherDate: 1 }).lean()
 
       vouchers.forEach((voucher) => {
@@ -327,48 +341,25 @@ const getAccountLedger = async (req, res) => {
 
     // ══════════════════════════════════════════════════════════════════════════
     // 5. SALES
-    // ✅ FIX: deduplication Set already tha — ensure Sale model se sirf ek
-    //         entry per sale per account side push ho.
-    //         Ek sale ke liye sirf ek customer-side entry ya revenue-side entry
-    //         — dono ek saath ek account mein kabhi nahi.
     // ══════════════════════════════════════════════════════════════════════════
     if (!isDiscountAccount && !isTaxAcc && accountCategory !== "Liabilities" && accountCategory !== "Expenses") {
       const sales = await Sale.find({ createdAt: { $gte: from, $lte: to } }).lean()
-
-      // ✅ Track which sale+side already pushed — prevent any accidental duplicate
-      const processedSaleKeys = new Set()
-
+      const processedSaleIds = new Set()
       sales.forEach((sale) => {
         const customerName = sale.customerName || ""
         if (customerName.toLowerCase().includes("test")) return
         const amount = parseFloat(sale.totalAmount || 0)
+        const saleId = `sale-${sale._id}`
+        if (processedSaleIds.has(saleId)) return
+        processedSaleIds.add(saleId)
 
-        // Customer side (Assets) — receivable debit
         if (accountCategory === "Assets" && matchAccount(customerName, accountCode, accountName)) {
-          const key = `sale-${sale._id}-customer`
-          if (processedSaleKeys.has(key)) return
-          processedSaleKeys.add(key)
           runningBalance += normalBalance === "debit" ? amount : -amount
-          ledgerEntries.push({
-            id: key, date: sale.createdAt,
-            voucherNo: sale.invoice || "N/A", voucherType: "Sale",
-            description: `${sale.saleType || "Sale"} - ${sale.notes || sale.customerName}`,
-            debit: amount, credit: 0, balance: runningBalance, grn: null, sourceId: sale._id,
-          })
+          ledgerEntries.push({ id: `${saleId}-customer`, date: sale.createdAt, voucherNo: sale.invoice || "N/A", voucherType: "Sale", description: `${sale.saleType} - ${sale.notes || "Sale"}`, debit: amount, credit: 0, balance: runningBalance, grn: null, sourceId: sale._id })
         }
-
-        // Revenue side — credit
         if (accountCategory === "Revenue" && matchAccount(sale.saleType || "", accountCode, accountName)) {
-          const key = `sale-${sale._id}-revenue`
-          if (processedSaleKeys.has(key)) return
-          processedSaleKeys.add(key)
           runningBalance += normalBalance === "debit" ? -amount : amount
-          ledgerEntries.push({
-            id: key, date: sale.createdAt,
-            voucherNo: sale.invoice || "N/A", voucherType: "Sale",
-            description: `Sale to ${customerName} - ${sale.notes || "Sale"}`,
-            debit: 0, credit: amount, balance: runningBalance, grn: null, sourceId: sale._id,
-          })
+          ledgerEntries.push({ id: `${saleId}-revenue`, date: sale.createdAt, voucherNo: sale.invoice || "N/A", voucherType: "Sale", description: `Sale to ${customerName} - ${sale.notes || "Sale"}`, debit: 0, credit: amount, balance: runningBalance, grn: null, sourceId: sale._id })
         }
       })
     }
@@ -377,35 +368,23 @@ const getAccountLedger = async (req, res) => {
     // 6. SALE RETURNS
     // ══════════════════════════════════════════════════════════════════════════
     if (!isDiscountAccount && !isTaxAcc && accountCategory !== "Liabilities" && accountCategory !== "Expenses") {
-      const salesWithReturns = await Sale.find({
-        returnedQuantity: { $gt: 0 },
-        "returnHistory.date": { $gte: from, $lte: to },
-      }).lean()
-
-      const processedReturnKeys = new Set()
-
+      const salesWithReturns = await Sale.find({ returnedQuantity: { $gt: 0 }, "returnHistory.date": { $gte: from, $lte: to } }).lean()
       salesWithReturns.forEach((sale) => {
         if (!sale.returnHistory?.length) return
         sale.returnHistory.forEach((ret) => {
           const retDate = new Date(ret.date)
           if (retDate < from || retDate > to) return
-          const retAmt       = parseFloat(ret.refundAmount || (ret.quantity * sale.saleRate))
+          const retAmt = parseFloat(ret.refundAmount || (ret.quantity * sale.saleRate))
           const customerName = sale.customerName || ""
           const saleType     = sale.saleType     || ""
 
           if (accountCategory === "Revenue" && matchAccount(saleType, accountCode, accountName)) {
-            const key = `sale-return-${sale._id}-${ret._id}-revenue`
-            if (processedReturnKeys.has(key)) return
-            processedReturnKeys.add(key)
             runningBalance += normalBalance === "debit" ? retAmt : -retAmt
-            ledgerEntries.push({ id: key, date: retDate, voucherNo: sale.invoice || "N/A", voucherType: "Sale Return", description: `Return from ${customerName} - ${ret.reason || "Sale return"}`, debit: retAmt, credit: 0, balance: runningBalance, grn: null, sourceId: sale._id })
+            ledgerEntries.push({ id: `sale-return-${sale._id}-${ret._id}-revenue`, date: retDate, voucherNo: sale.invoice || "N/A", voucherType: "Sale Return", description: `Return from ${customerName} - ${ret.reason || "Sale return"}`, debit: retAmt, credit: 0, balance: runningBalance, grn: null, sourceId: sale._id })
           }
           if (accountCategory === "Assets" && matchAccount(customerName, accountCode, accountName)) {
-            const key = `sale-return-${sale._id}-${ret._id}-customer`
-            if (processedReturnKeys.has(key)) return
-            processedReturnKeys.add(key)
             runningBalance += normalBalance === "debit" ? -retAmt : retAmt
-            ledgerEntries.push({ id: key, date: retDate, voucherNo: sale.invoice || "N/A", voucherType: "Sale Return", description: `Return: ${ret.quantity} units - ${ret.reason || "Sale return"}`, debit: 0, credit: retAmt, balance: runningBalance, grn: null, sourceId: sale._id })
+            ledgerEntries.push({ id: `sale-return-${sale._id}-${ret._id}-customer`, date: retDate, voucherNo: sale.invoice || "N/A", voucherType: "Sale Return", description: `Return: ${ret.quantity} units - ${ret.reason || "Sale return"}`, debit: 0, credit: retAmt, balance: runningBalance, grn: null, sourceId: sale._id })
           }
         })
       })
@@ -420,8 +399,6 @@ const getAccountLedger = async (req, res) => {
         .populate("vendorName", "name code")
         .lean()
 
-      const processedProductKeys = new Set()
-
       products.forEach((product) => {
         const amount = parseFloat(product.purchaseQuantity || 0) * parseFloat(product.purchaseRate || 0)
         if (amount <= 0) return
@@ -431,18 +408,12 @@ const getAccountLedger = async (req, res) => {
         const vendorCode       = product.vendorName?.code   || ""
 
         if (accountCategory === "Expenses" && (matchAccount(purchaseTypeName, accountCode, accountName) || matchAccount(purchaseTypeCode, accountCode, accountName))) {
-          const key = `product-${product._id}-purchaseType`
-          if (processedProductKeys.has(key)) return
-          processedProductKeys.add(key)
           runningBalance += normalBalance === "debit" ? amount : -amount
-          ledgerEntries.push({ id: key, date: product.createdAt, voucherNo: product.grn || "N/A", voucherType: "Purchase", description: `Purchase from ${vendorName || "Vendor"} - ${product.name}: ${product.purchaseQuantity} units @ Rs.${product.purchaseRate}`, debit: amount, credit: 0, balance: runningBalance, grn: product.grn, sourceId: product._id })
+          ledgerEntries.push({ id: `product-${product._id}-purchaseType`, date: product.createdAt, voucherNo: product.grn || "N/A", voucherType: "Purchase", description: `Purchase from ${vendorName || "Vendor"} - ${product.name}: ${product.purchaseQuantity} units @ Rs.${product.purchaseRate}`, debit: amount, credit: 0, balance: runningBalance, grn: product.grn, sourceId: product._id })
         }
         if (accountCategory === "Liabilities" && (matchAccount(vendorName, accountCode, accountName) || matchAccount(vendorCode, accountCode, accountName))) {
-          const key = `product-${product._id}-vendor`
-          if (processedProductKeys.has(key)) return
-          processedProductKeys.add(key)
           runningBalance += normalBalance === "debit" ? -amount : amount
-          ledgerEntries.push({ id: key, date: product.createdAt, voucherNo: product.grn || "N/A", voucherType: "Purchase", description: `${purchaseTypeName || "Purchase"} - ${product.name}: ${product.purchaseQuantity} units @ Rs.${product.purchaseRate}`, debit: 0, credit: amount, balance: runningBalance, grn: product.grn, sourceId: product._id })
+          ledgerEntries.push({ id: `product-${product._id}-vendor`, date: product.createdAt, voucherNo: product.grn || "N/A", voucherType: "Purchase", description: `${purchaseTypeName || "Purchase"} - ${product.name}: ${product.purchaseQuantity} units @ Rs.${product.purchaseRate}`, debit: 0, credit: amount, balance: runningBalance, grn: product.grn, sourceId: product._id })
         }
       })
     }
@@ -451,10 +422,7 @@ const getAccountLedger = async (req, res) => {
     // 8. PURCHASE RETURNS
     // ══════════════════════════════════════════════════════════════════════════
     if (!isDiscountAccount && !isTaxAcc && accountCategory !== "Revenue") {
-      const productsWithReturns = await Product.find({
-        ReturnQuantity: { $gt: 0 },
-        ReturnedDate: { $gte: from, $lte: to },
-      })
+      const productsWithReturns = await Product.find({ ReturnQuantity: { $gt: 0 }, ReturnedDate: { $gte: from, $lte: to } })
         .populate({ path: "purchaseType", model: "Expense", select: "name code" })
         .populate("vendorName", "name code")
         .lean()
@@ -523,8 +491,21 @@ const getAccountLedger = async (req, res) => {
 
     // ══════════════════════════════════════════════════════════════════════════
     // 10. OVERHEAD VOUCHERS (OHV)
+    //
+    //   Mode: Cash / Bank
+    //     DR  Overhead Expenses (OHV-EXP)   ← Expenses  (debit)
+    //     CR  Cash / Bank Account            ← Assets    (credit)
+    //
+    //   Mode: Accrued
+    //     DR  Overhead Expenses (OHV-EXP)   ← Expenses    (debit)
+    //     CR  Accrued Account (e.g. 2020)    ← Liabilities (credit)
+    //
+    //   ✅ KEY FIX: accruedMatch uses matchAccruedAccount() which checks
+    //      ohv.account (the raw selected value), ohv.accountCode, ohv.accountName
+    //      — handles ObjectId, code string, or name string stored in any field
     // ══════════════════════════════════════════════════════════════════════════
     if (!isDiscountAccount && !isTaxAcc) {
+      // ✅ Query both possible collections — handles model name mismatch
       let overheadVouchers = []
       try {
         const q = {
@@ -536,6 +517,7 @@ const getAccountLedger = async (req, res) => {
         }
         overheadVouchers = await OverheadVoucher.find(q).sort({ voucherDate: 1 }).lean()
 
+        // If OverheadVoucher model returned 0, try Overheadcategory (fallback)
         if (overheadVouchers.length === 0) {
           try {
             const OC = require("../models/Overheadcategory")
@@ -552,10 +534,13 @@ const getAccountLedger = async (req, res) => {
 
       console.log(`✅ Found ${overheadVouchers.length} Overhead Vouchers in range`)
 
+      // ✅ Pre-build a map: for Accrued vouchers where accountCode is empty,
+      //    resolve the ObjectId to code+name from Liability collection
       const accruedOHVs = overheadVouchers.filter(v => (v.paymentMode || "Cash") === "Accrued")
-      const resolveMap  = {}
+      const resolveMap  = {}   // _id.toString() -> { code, name }
 
       if (accruedOHVs.length > 0) {
+        // Collect all unique account values that look like ObjectIds (24 hex chars)
         const objectIdValues = [...new Set(
           accruedOHVs
             .map(v => (v.account || "").toString().trim())
@@ -569,7 +554,7 @@ const getAccountLedger = async (req, res) => {
             liabs.forEach(l => {
               resolveMap[l._id.toString()] = { code: l.code || "", name: l.name || "" }
             })
-            console.log(`📋 Resolved ${liabs.length} Accrued ObjectIds:`, liabs.map(l => l.name))
+            console.log(`📋 Resolved ${liabs.length} Accrued ObjectIds from Liability:`, liabs.map(l => l.name))
           } catch (e) {
             console.error("Liability resolve error:", e.message)
           }
@@ -577,19 +562,21 @@ const getAccountLedger = async (req, res) => {
       }
 
       overheadVouchers.forEach((ohv) => {
-        const raw      = (ohv.account || "").toString().trim()
-        const resolved = resolveMap[raw]
-        const crName   = resolved?.name || ohv.accountName || ""
-        const crCode   = resolved?.code || ohv.accountCode || ""
-        const crRaw    = raw
-        const mode     = ohv.paymentMode || "Cash"
-        const vNo      = ohv.voucherNumber || "OHV"
-        const amt      = parseFloat(ohv.totalAmount || 0)
+        const raw     = (ohv.account || "").toString().trim()
+        const resolved = resolveMap[raw]   // if account was ObjectId, we now have { code, name }
+
+        // ✅ Use resolved values if available — otherwise use what was saved
+        const crName  = resolved?.name || ohv.accountName || ""
+        const crCode  = resolved?.code || ohv.accountCode || ""
+        const crRaw   = raw   // raw value — could be ObjectId, code, or name
+        const mode    = ohv.paymentMode || "Cash"
+        const vNo     = ohv.voucherNumber || "OHV"
+        const amt     = parseFloat(ohv.totalAmount || 0)
         if (amt <= 0) return
 
         const narr = ohv.description || `Overhead expense`
 
-        // DR — Overhead/Expense Account
+        // ── A. DR — Overhead/Expense Account (OHV-EXP) ───────────────────────
         const isOhvExpAccount =
           accountCode === "OHV-EXP" ||
           accountName === "Overhead Expenses" ||
@@ -607,13 +594,20 @@ const getAccountLedger = async (req, res) => {
         if (expMatch) {
           runningBalance += normalBalance === "debit" ? amt : -amt
           ledgerEntries.push({
-            id: `ohv-${ohv._id}-expense`, date: ohv.voucherDate, voucherNo: vNo, voucherType: "OHV",
+            id:          `ohv-${ohv._id}-expense`,
+            date:        ohv.voucherDate,
+            voucherNo:   vNo,
+            voucherType: "OHV",
             description: `${narr} [${mode}: ${crName || crRaw}]`,
-            debit: amt, credit: 0, balance: runningBalance, grn: null, sourceId: ohv._id,
+            debit:       amt,
+            credit:      0,
+            balance:     runningBalance,
+            grn:         null,
+            sourceId:    ohv._id,
           })
         }
 
-        // CR — Cash / Bank
+        // ── B. CR — Cash / Bank Account (mode: Cash or Bank) ─────────────────
         if (mode === "Cash" || mode === "Bank") {
           const cashBankMatch =
             (crCode && (crCode === accountCode || crCode === accountName)) ||
@@ -624,29 +618,48 @@ const getAccountLedger = async (req, res) => {
           if (cashBankMatch) {
             runningBalance += normalBalance === "debit" ? -amt : amt
             ledgerEntries.push({
-              id: `ohv-${ohv._id}-cashbank`, date: ohv.voucherDate, voucherNo: vNo, voucherType: "OHV",
+              id:          `ohv-${ohv._id}-cashbank`,
+              date:        ohv.voucherDate,
+              voucherNo:   vNo,
+              voucherType: "OHV",
               description: `${narr} — ${mode === "Cash" ? "💵 Cash" : "🏦 Bank"} paid: ${crName}`,
-              debit: 0, credit: amt, balance: runningBalance, grn: null, sourceId: ohv._id,
+              debit:       0,
+              credit:      amt,
+              balance:     runningBalance,
+              grn:         null,
+              sourceId:    ohv._id,
             })
           }
         }
 
-        // CR — Accrued
+        // ── C. CR — Accrued Expense Account (mode: Accrued) ──────────────────
+        // ✅ Same pattern as Cash/Bank:
+        //    Cash/Bank  → accountCategory === "Assets"      AND name/code matches
+        //    Accrued    → accountCategory === "Liabilities" AND name/code matches
+        //    ALSO: ObjectId stored in ohv.account → resolved to crCode/crName above
         if (mode === "Accrued" && accountCategory === "Liabilities") {
           const directCodeMatch = crCode && accountCode && crCode.toLowerCase().trim() === accountCode.toLowerCase().trim()
           const directNameMatch = crName && accountName && crName.toLowerCase().trim() === accountName.toLowerCase().trim()
           const directRawMatch  = crRaw  && accountCode && crRaw.toLowerCase().trim()  === accountCode.toLowerCase().trim()
           const fuzzyMatch      = matchAccruedAccount(ohv, accountCode, accountName)
-          const accruedMatch    = directCodeMatch || directNameMatch || directRawMatch || fuzzyMatch
 
-          console.log(`📋 OHV Accrued CR: vNo=${vNo} | crCode="${crCode}" | crName="${crName}" | targetCode="${accountCode}" | match=${accruedMatch}`)
+          const accruedMatch = directCodeMatch || directNameMatch || directRawMatch || fuzzyMatch
+
+          console.log(`📋 OHV Accrued CR: vNo=${vNo} | crCode="${crCode}" | crName="${crName}" | targetCode="${accountCode}" | targetName="${accountName}" | match=${accruedMatch}`)
 
           if (accruedMatch) {
             runningBalance += normalBalance === "debit" ? -amt : amt
             ledgerEntries.push({
-              id: `ohv-${ohv._id}-accrued`, date: ohv.voucherDate, voucherNo: vNo, voucherType: "OHV",
+              id:          `ohv-${ohv._id}-accrued`,
+              date:        ohv.voucherDate,
+              voucherNo:   vNo,
+              voucherType: "OHV",
               description: `${narr} — 📋 Accrued Payable: ${crName || crCode || crRaw}`,
-              debit: 0, credit: amt, balance: runningBalance, grn: null, sourceId: ohv._id,
+              debit:       0,
+              credit:      amt,
+              balance:     runningBalance,
+              grn:         null,
+              sourceId:    ohv._id,
             })
           }
         }
@@ -654,34 +667,45 @@ const getAccountLedger = async (req, res) => {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // SORT + RECALCULATE RUNNING BALANCE
+    // SORT + RECALCULATE + SAVE TO DB
     // ══════════════════════════════════════════════════════════════════════════
     ledgerEntries.sort((a, b) => new Date(a.date) - new Date(b.date))
 
-    // ✅ FIX: Final deduplication — same sourceId + same side (DR/CR) ki
-    //         duplicate entries remove karo jo kisi bhi wajah se aa gayi hon
-    const deduplicatedEntries = []
-    const seenIds = new Set()
-    for (const entry of ledgerEntries) {
-      // id already unique hai per source — agar same id dobara aayi toh skip
-      if (seenIds.has(entry.id)) {
-        console.warn(`⚠️ Duplicate entry skipped: ${entry.id}`)
-        continue
+    // ── OPENING BALANCE: always the FIRST row of the ledger ──────────────────
+    // Entered manually in "Opening Trial Balance". Debit stays debit, credit stays credit.
+    let openingSigned = 0
+    try {
+      const opening = await OpeningBalance.findOne({ accountCode: finalAccountCode, accountCategory }).lean()
+      if (opening && (opening.debit > 0 || opening.credit > 0)) {
+        ledgerEntries.unshift({
+          id: `opening-${finalAccountCode}`,
+          isOpening: true,
+          date: opening.openingDate || null, // exactly the date the user selected in Opening Trial Balance
+          voucherNo: "OPENING",
+          voucherType: "Opening Balance",
+          description: "Opening Balance",
+          debit: opening.debit || 0,
+          credit: opening.credit || 0,
+          balance: 0,
+          grn: null,
+          sourceId: opening._id,
+        })
+        openingSigned = normalBalance === "debit" ? (opening.debit || 0) - (opening.credit || 0) : (opening.credit || 0) - (opening.debit || 0)
       }
-      seenIds.add(entry.id)
-      deduplicatedEntries.push(entry)
+    } catch (obErr) {
+      console.error("Opening balance lookup error:", obErr.message)
     }
 
-    // Recalculate running balance on deduplicated entries
     runningBalance = 0
     let serialNumber = 1
     const ledgerDocsToSave = []
 
-    deduplicatedEntries.forEach((entry) => {
+    ledgerEntries.forEach((entry) => {
       runningBalance += normalBalance === "debit"
         ? entry.debit - entry.credit
         : entry.credit - entry.debit
       entry.balance = runningBalance
+      if (entry.isOpening) return // opening row is only shown, never stored as a ledger transaction
 
       let srcType = "Voucher"
       if      (entry.id.includes("ohv"))               srcType = "OverheadVoucher"
@@ -718,9 +742,6 @@ const getAccountLedger = async (req, res) => {
       })
     })
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // SAVE TO DB
-    // ══════════════════════════════════════════════════════════════════════════
     try {
       await Ledger.deleteMany({ accountCode: finalAccountCode, date: { $gte: from, $lte: to } })
       if (ledgerDocsToSave.length > 0) {
@@ -731,20 +752,15 @@ const getAccountLedger = async (req, res) => {
       console.error("❌ Ledger DB save error:", dbError.message)
     }
 
-    const totalDebits  = deduplicatedEntries.reduce((s, e) => s + e.debit,  0)
-    const totalCredits = deduplicatedEntries.reduce((s, e) => s + e.credit, 0)
+    const totalDebits  = ledgerEntries.reduce((s, e) => s + e.debit,  0)
+    const totalCredits = ledgerEntries.reduce((s, e) => s + e.credit, 0)
 
     res.status(200).json({
       success: true,
-      count: deduplicatedEntries.length,
+      count: ledgerEntries.length,
       data: {
-        entries: deduplicatedEntries,
-        summary: {
-          openingBalance: 0,
-          totalDebits,
-          totalCredits,
-          closingBalance: runningBalance,
-        },
+        entries: ledgerEntries,
+        summary: { openingBalance: openingSigned, totalDebits, totalCredits, closingBalance: runningBalance },
       },
     })
   } catch (error) {
