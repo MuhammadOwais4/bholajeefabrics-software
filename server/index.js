@@ -6,9 +6,14 @@ require("dotenv").config()
 const app = express()
 
 // Middleware
+// CORS: sirf ye frontends API call kar sakte hain
 app.use(
   cors({
-    origin: ["https://denminlocker-84mg.vercel.app"],
+    origin: [
+      "https://denminlocker-84mg.vercel.app",
+      "https://bholajeefabrics-software.vercel.app",
+      "https://bholajeefabrics-software-yy2n.vercel.app",
+    ],
     credentials: true,
   })
 )
