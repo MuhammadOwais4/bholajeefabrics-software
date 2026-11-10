@@ -409,7 +409,7 @@ function BalanceSheet() {
       )}
 
       <h2 style={{ color: "#2c5ca9", textAlign: "center", marginBottom: "5px", fontSize: "28px", fontWeight: "700" }}>
-        Denim Locker<br />Balance Sheet
+        BHOLA JEE FABRICS<br />Balance Sheet
       </h2>
       <p style={{ textAlign: "center", fontSize: "14px", color: "#6c757d", marginBottom: "40px" }}>{fmtRange()}</p>
 

@@ -82,7 +82,7 @@ function LoginForm({ onLogin, sessionExpired }) {
             <Shield className="h-8 w-8 text-white" />
           </div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-violet-600 to-purple-600 bg-clip-text text-transparent mb-2">
-            Denim Locker
+            BHOLA JEE FABRICS
           </h1>
           <p className="text-slate-600">Enter your credentials to continue</p>
         </div>
@@ -311,7 +311,7 @@ export default function App() {
       <header className="bg-white shadow">
         <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex items-center justify-between">
           <h1 className="text-3xl font-bold text-gray-900">
-            Denim Locker
+            BHOLA JEE FABRICS
             <br />
             Accounting Software
           </h1>
