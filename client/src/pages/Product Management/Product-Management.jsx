@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Package, AlertCircle, Calendar, Filter, X, ChevronDown, ChevronUp, Loader, RefreshCw, AlertTriangle, Receipt, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 
-const API_BASE_URL = 'https://denminlocker.vercel.app/api';
+const API_BASE_URL = 'https://bholajeefabrics-software.vercel.app/api';
 
 const apiClient = {
   get: async (url) => {

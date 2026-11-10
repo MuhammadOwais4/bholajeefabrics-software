@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 const COLORS = ["#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#ec4899"]
-const API_BASE_URL = "https://denminlocker.vercel.app"
+const API_BASE_URL = "https://bholajeefabrics-software.vercel.app"
 
 const apiClient = {
   get: async (url, token) => {

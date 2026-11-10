@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
-const BASE_URL = "https://denminlocker.vercel.app";
+const BASE_URL = "https://bholajeefabrics-software.vercel.app";
 const getToken = () => localStorage.getItem("token") || sessionStorage.getItem("token") || "";
 
 const http = {

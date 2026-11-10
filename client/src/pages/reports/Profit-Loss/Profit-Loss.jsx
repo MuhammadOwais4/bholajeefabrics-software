@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react"
 import { Calendar, RefreshCw } from "lucide-react"
 
-const API = "https://denminlocker.vercel.app/api"
+const API = "https://bholajeefabrics-software.vercel.app/api"
 
 function ProfitLoss() {
   const [startDate, setStartDate] = useState("")
