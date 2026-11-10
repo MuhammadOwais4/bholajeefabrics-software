@@ -1,34 +1,15 @@
-const mongoose = require('mongoose');
+// ⚠️ Ye model authController ke istemaal se dobara banaya gaya hai (username, email, password, role).
+// Agar aapke original User model mein aur fields hain, to unhe wapas daalein.
+const mongoose = require("mongoose")
 
-const userSchema = new mongoose.Schema({
-  username: {
-    type: String,
-    required: true,
-    unique: true
+const userSchema = new mongoose.Schema(
+  {
+    username: { type: String, required: true, unique: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true }, // bcrypt hash
+    role: { type: String, enum: ["user", "admin", "developer"], default: "user" },
   },
-  password: {
-    type: String,
-    required: true
-  },
-  email: {
-    type: String,
-    required: true,
-    unique: true
-  },
-  role: {
-    type: String,
-    enum: ['user', 'admin', 'developer'],
-    default: 'user',
-    required: true
-  },
-  // Shop of this user. 'user' role must have one; admin/developer can see all shops.
-  shopId: { type: mongoose.Schema.Types.ObjectId, ref: 'Shop', default: null },
-  isActive: { type: Boolean, default: true }
-}, {
-  timestamps: true
-});
+  { timestamps: true }
+)
 
-// users are global (not filtered by shop)
-userSchema.options.skipShopScope = true;
-
-module.exports = mongoose.model('User', userSchema);
+module.exports = mongoose.models.User || mongoose.model("User", userSchema)

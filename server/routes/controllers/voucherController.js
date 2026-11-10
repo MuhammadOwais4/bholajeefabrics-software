@@ -7,17 +7,6 @@ const generateVoucherNumber = (type) => {
   return `${type}-${timestamp}`
 }
 
-
-// Journal Voucher rule: total debit and total credit must ALWAYS be equal
-const toCents = (v) => Math.round((Number(v) || 0) * 100)
-const jvBalanceError = (entries) => {
-  const dr = entries.reduce((s, e) => s + toCents(e.debitAmount), 0)
-  const cr = entries.reduce((s, e) => s + toCents(e.creditAmount), 0)
-  if (dr === 0 && cr === 0) return "Amount daalo"
-  if (dr !== cr) return `Total Debit (${dr / 100}) aur Total Credit (${cr / 100}) equal nahi hain`
-  return null
-}
-
 // Get all vouchers
 const getAllVouchers = async (req, res) => {
   try {
@@ -77,7 +66,7 @@ const getVoucherById = async (req, res) => {
 // Create new voucher
 const createVoucher = async (req, res) => {
   try {
-    const { voucherType, voucherDate, narration, entries, billNo } = req.body
+    const { voucherType, voucherDate, narration, entries } = req.body
 
     // Generate voucher number if not provided
     const voucherNo = req.body.voucherNo || generateVoucherNumber(voucherType)
@@ -91,10 +80,7 @@ const createVoucher = async (req, res) => {
       })
     }
 
-    if (voucherType === "JV") {
-      const e = jvBalanceError(entries || [])
-      if (e) return res.status(400).json({ success: false, message: e })
-    }
+    // Users can now add any combination of debit and credit entries
 
     // Calculate totals
     const totalDebit = entries.reduce((sum, entry) => sum + (entry.debitAmount || 0), 0)
@@ -113,7 +99,6 @@ const createVoucher = async (req, res) => {
       voucherType,
       voucherDate,
       narration,
-      billNo: billNo || "",
       entries: processedEntries,
       totalDebit,
       totalCredit,
@@ -130,7 +115,7 @@ const createVoucher = async (req, res) => {
 const updateVoucher = async (req, res) => {
   try {
     const { id } = req.params
-    const { voucherDate, narration, entries, billNo } = req.body
+    const { voucherDate, narration, entries } = req.body
 
     const voucher = await Voucher.findById(id)
     if (!voucher) {
@@ -152,11 +137,6 @@ const updateVoucher = async (req, res) => {
     const totalDebit = entries.reduce((sum, entry) => sum + (entry.debitAmount || 0), 0)
     const totalCredit = entries.reduce((sum, entry) => sum + (entry.creditAmount || 0), 0)
 
-    if (voucher.voucherType === "JV") {
-      const e = jvBalanceError(entries || [])
-      if (e) return res.status(400).json({ success: false, message: e })
-    }
-
     // Process entries
     const processedEntries = entries.map((entry) => ({
       ...entry,
@@ -165,7 +145,6 @@ const updateVoucher = async (req, res) => {
 
     voucher.voucherDate = voucherDate
     voucher.narration = narration
-    if (billNo !== undefined) voucher.billNo = billNo
     voucher.entries = processedEntries
     voucher.totalDebit = totalDebit
     voucher.totalCredit = totalCredit

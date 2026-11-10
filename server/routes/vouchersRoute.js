@@ -10,25 +10,21 @@ const {
   getVoucherStats,
 } = require("./controllers/voucherController")
 
-// GET /api/vouchers - Get all vouchers with filtering
+// Specific routes "/:id" se PEHLE
 router.get("/", getAllVouchers)
-
-// GET /api/vouchers/stats - Get voucher statistics
+router.get("/by-type", getAllVouchers) // frontend: /vouchers/by-type?type=CPV ... (controller req.query.type use karta hai)
 router.get("/stats", getVoucherStats)
 
-// GET /api/vouchers/:id - Get voucher by ID
+// ⚠️ TODO: frontend /vouchers/next-number/:type call karta hai, lekin ye handler voucherController mein nahi mila.
+// Iska asli code aapki original copy se lena hoga. Abhi ye 501 dega.
+router.get("/next-number/:type", (req, res) => {
+  res.status(501).json({ message: "next-number handler not restored yet" })
+})
+
 router.get("/:id", getVoucherById)
-
-// POST /api/vouchers - Create new voucher
 router.post("/", createVoucher)
-
-// PUT /api/vouchers/:id - Update voucher
 router.put("/:id", updateVoucher)
-
-// DELETE /api/vouchers/:id - Delete voucher
 router.delete("/:id", deleteVoucher)
-
-// POST /api/vouchers/:id/post - Post voucher (approve)
-router.post("/:id/post", postVoucher)
+router.patch("/:id/post", postVoucher)
 
 module.exports = router

@@ -1,15 +1,14 @@
-const { withTransactionFlag, accountHasTransactions, LOCK_MESSAGE, needShop } = require("./_transactionGuard")
 const Liability = require("../../models/chart-of-accounts/Liabilitys")
+const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
 
 // Get all liabilities
 const getAllLiabilities = async (req, res) => {
   try {
-    if (needShop(req, res)) return
     const liabilities = await Liability.find({ isActive: true }).sort({ code: 1 })
     res.json({
       success: true,
       count: liabilities.length,
-      data: await withTransactionFlag(req, liabilities),
+      data: liabilities,
     })
   } catch (error) {
     res.status(500).json({
@@ -42,40 +41,42 @@ const getLiabilityById = async (req, res) => {
     })
   }
 }
-
-// Create new liability
 const createLiability = async (req, res) => {
   try {
     const { code, name, type, description } = req.body
 
-    // Check if code already exists
-    const existingLiability = await Liability.findOne({ code })
-    if (existingLiability) {
+    const existingCode = await Liability.findOne({ code })
+    if (existingCode) return res.status(400).json({ success: false, message: "Liability code already exists" })
+
+    // Step 1 — Exact duplicate
+    const duplicate = await checkDuplicateName(Liability, name)
+    if (duplicate) {
       return res.status(400).json({
         success: false,
-        message: "Liability code already exists",
+        message: `"${name.trim()}" already exists. Try "${duplicate.suggestedName}" instead.`,
+        suggestedName: duplicate.suggestedName,
+        existingAsset: { code: duplicate.existingItem.code, name: duplicate.existingItem.name, type: duplicate.existingItem.type },
       })
     }
 
-    const liability = new Liability({
-      code,
-      name,
-      type,
-      description,
-    })
+    // Step 2 — Similar check
+    if (!req.body.forceCreate) {
+      const allLiabilities = await Liability.find({ isActive: true })
+      const similarItems = findSimilarNames(name, allLiabilities)
+      if (similarItems.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Similar accounts already exist. Please verify before creating.",
+          isSimilarWarning: true,
+          similarItems: similarItems.map((a) => ({ code: a.code, name: a.name, type: a.type })),
+        })
+      }
+    }
 
-    const savedLiability = await liability.save()
-    res.status(201).json({
-      success: true,
-      message: "Liability created successfully",
-      data: savedLiability,
-    })
+    const saved = await new Liability({ code, name: name.trim(), type, description }).save()
+    res.status(201).json({ success: true, message: "Liability created successfully", data: saved })
   } catch (error) {
-    res.status(400).json({
-      success: false,
-      message: "Error creating liability",
-      error: error.message,
-    })
+    res.status(400).json({ success: false, message: "Error creating liability", error: error.message })
   }
 }
 
@@ -128,10 +129,6 @@ const updateLiability = async (req, res) => {
 // Delete liability (soft delete)
 const deleteLiability = async (req, res) => {
   try {
-    const toDelete = await Liability.findById(req.params.id)
-    if (toDelete && (await accountHasTransactions(req, toDelete))) {
-      return res.status(400).json({ success: false, message: LOCK_MESSAGE })
-    }
     const liability = await Liability.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true })
 
     if (!liability) {

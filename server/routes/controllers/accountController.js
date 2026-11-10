@@ -1,12 +1,10 @@
-const { withTransactionFlag, accountHasTransactions, LOCK_MESSAGE, needShop } = require("./chart-of-accounts/_transactionGuard")
 const Account = require("../models/Account")
 
 // Get all accounts
 const getAllAccounts = async (req, res) => {
   try {
-    if (needShop(req, res)) return
     const accounts = await Account.find({ isActive: true }).sort({ code: 1 })
-    res.json({ success: true, data: await withTransactionFlag(req, accounts) })
+    res.json({ success: true, data: accounts })
   } catch (error) {
     res.status(500).json({ success: false, message: error.message })
   }
@@ -15,13 +13,12 @@ const getAllAccounts = async (req, res) => {
 // Get accounts by category
 const getAccountsByCategory = async (req, res) => {
   try {
-    if (needShop(req, res)) return
     const { category } = req.params
     const accounts = await Account.find({
       category: category,
       isActive: true,
     }).sort({ code: 1 })
-    res.json({ success: true, data: await withTransactionFlag(req, accounts) })
+    res.json({ success: true, data: accounts })
   } catch (error) {
     res.status(500).json({ success: false, message: error.message })
   }
@@ -85,10 +82,6 @@ const deleteAccount = async (req, res) => {
   try {
     const { id } = req.params
 
-    const toDelete = await Account.findById(id)
-    if (toDelete && (await accountHasTransactions(req, toDelete))) {
-      return res.status(400).json({ success: false, message: LOCK_MESSAGE })
-    }
     const account = await Account.findByIdAndUpdate(id, { isActive: false }, { new: true })
 
     if (!account) {

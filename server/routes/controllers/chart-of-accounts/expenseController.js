@@ -1,16 +1,14 @@
-const { withTransactionFlag, accountHasTransactions, LOCK_MESSAGE, needShop } = require("./_transactionGuard")
 const Expense = require("../../models/chart-of-accounts/Expense")
 const mongoose = require("mongoose")
-
+const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
 // Get all expenses
 const getAllExpenses = async (req, res) => {
   try {
-    if (needShop(req, res)) return
     const expenses = await Expense.find({ isActive: true }).sort({ code: 1 })
     res.json({
       success: true,
       count: expenses.length,
-      data: await withTransactionFlag(req, expenses),
+      data: expenses,
     })
   } catch (error) {
     console.error("Error fetching expenses:", error)
@@ -46,78 +44,62 @@ const getExpenseById = async (req, res) => {
   }
 }
 
-// Create new expense
 const createExpense = async (req, res) => {
   try {
     const { code, name, type, description } = req.body
 
-    console.log("Creating expense with:", { code, name, type })
-
-    // Validate required fields
-    if (!code || !name) {
-      return res.status(400).json({
-        success: false,
-        message: "Code and name are required",
-      })
-    }
+    if (!code || !name) return res.status(400).json({ success: false, message: "Code and name are required" })
 
     const trimmedCode = code.toString().trim()
+    const trimmedName = name.trim()
 
-    // Check if code already exists (ANY record, active or inactive)
+    // Code check
     const existingExpense = await Expense.findOne({ code: trimmedCode })
-    
     if (existingExpense) {
-      // If it exists but is inactive, reactivate it instead of creating new
       if (!existingExpense.isActive) {
-        console.log("Reactivating existing inactive expense:", existingExpense._id)
-        
-        existingExpense.name = name.trim()
+        existingExpense.name = trimmedName
         existingExpense.type = type || "EXPENSE ACCOUNT"
         existingExpense.description = description ? description.trim() : ""
         existingExpense.isActive = true
-        
-        const reactivatedExpense = await existingExpense.save()
-        
-        return res.status(200).json({
-          success: true,
-          message: "Expense account reactivated successfully",
-          data: reactivatedExpense,
-        })
+        const reactivated = await existingExpense.save()
+        return res.status(200).json({ success: true, message: "Expense account reactivated successfully", data: reactivated })
       }
-      
-      // If it's active, return error
+      return res.status(400).json({ success: false, message: "Expense code already exists" })
+    }
+
+    // Step 1 — Exact duplicate
+    const duplicate = await checkDuplicateName(Expense, trimmedName, null, true)
+    if (duplicate) {
       return res.status(400).json({
         success: false,
-        message: "Expense code already exists",
+        message: `"${trimmedName}" already exists. Try "${duplicate.suggestedName}" instead.`,
+        suggestedName: duplicate.suggestedName,
+        existingAsset: { code: duplicate.existingItem.code, name: duplicate.existingItem.name, type: duplicate.existingItem.type },
       })
     }
 
-    // Create new expense
-    const expense = new Expense({
-      code: trimmedCode,
-      name: name.trim(),
-      type: type || "EXPENSE ACCOUNT",
-      description: description ? description.trim() : undefined,
-    })
+    // Step 2 — Similar check
+    if (!req.body.forceCreate) {
+      const allExpenses = await Expense.find({ isActive: true })
+      const similarItems = findSimilarNames(trimmedName, allExpenses)
+      if (similarItems.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Similar accounts already exist. Please verify before creating.",
+          isSimilarWarning: true,
+          similarItems: similarItems.map((a) => ({ code: a.code, name: a.name, type: a.type })),
+        })
+      }
+    }
 
+    const expense = new Expense({ code: trimmedCode, name: trimmedName, type: type || "EXPENSE ACCOUNT", description: description ? description.trim() : undefined })
     const savedExpense = await expense.save()
-    
-    console.log("Expense created successfully:", savedExpense._id)
-    
-    res.status(201).json({
-      success: true,
-      message: "Expense created successfully",
-      data: savedExpense,
-    })
+    res.status(201).json({ success: true, message: "Expense created successfully", data: savedExpense })
   } catch (error) {
-    console.error("Error creating expense:", error)
-    res.status(400).json({
-      success: false,
-      message: "Error creating expense",
-      error: error.message,
-    })
+    res.status(400).json({ success: false, message: "Error creating expense", error: error.message })
   }
 }
+
 
 // Update expense
 const updateExpense = async (req, res) => {
@@ -206,10 +188,6 @@ const deleteExpense = async (req, res) => {
       })
     }
 
-    const toDelete = await Expense.findById(expenseId)
-    if (toDelete && (await accountHasTransactions(req, toDelete))) {
-      return res.status(400).json({ success: false, message: LOCK_MESSAGE })
-    }
     const expense = await Expense.findByIdAndUpdate(
       expenseId, 
       { isActive: false }, 

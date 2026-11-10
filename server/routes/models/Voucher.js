@@ -34,15 +34,8 @@ const voucherEntrySchema = new mongoose.Schema({
   },
   pairId: {
     type: Number,
-    default: 0,
+    required: true,
   },
-  // Journal Voucher table extra columns
-  // Shop of this row (JV can mix shops). Header voucher shopId stays the shop it was saved from.
-  shopId: { type: mongoose.Schema.Types.ObjectId, ref: "Shop" },
-  billNo: { type: String, trim: true },
-  billReference: { type: String, trim: true },
-  chequeNo: { type: String, trim: true },
-  chequeDate: { type: Date },
 })
 
 const voucherSchema = new mongoose.Schema(
@@ -67,8 +60,6 @@ const voucherSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    // Bill number of the party bill this voucher belongs to (optional)
-    billNo: { type: String, trim: true, default: "" },
     entries: [voucherEntrySchema],
     totalDebit: {
       type: Number,
