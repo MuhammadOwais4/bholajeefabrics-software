@@ -8,7 +8,7 @@ import {
   AlertTriangle, TrendingUp, TrendingDown, Package,
   RefreshCw, ShoppingCart, ShoppingBag, DollarSign,
   ArrowUpRight, Clock, CheckCircle2, XCircle,
-  Lock, Shield, LogOut, User,
+  Lock, Shield, LogOut, User, Key, X,
 } from "lucide-react"
 
 const COLORS = ["#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#ec4899"]
@@ -85,6 +85,56 @@ const Dashboard = ({ onTabChange, authToken, userRole, username, onLogout }) => 
   const [isLoading,    setIsLoading]    = useState(true)
   const [error,        setError]        = useState(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
+
+  // ─── CHANGE PASSWORD (admin) ─────────────────────────────────────────────────
+  const [showPwModal, setShowPwModal] = useState(false)
+  const [pwForm,      setPwForm]      = useState({ currentPassword: "", newPassword: "", confirmPassword: "" })
+  const [pwError,     setPwError]     = useState("")
+  const [pwSuccess,   setPwSuccess]   = useState("")
+  const [pwLoading,   setPwLoading]   = useState(false)
+
+  const closePwModal = () => {
+    setShowPwModal(false)
+    setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
+    setPwError("")
+    setPwSuccess("")
+  }
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    setPwError("")
+    setPwSuccess("")
+
+    if (pwForm.newPassword.length < 6)
+      return setPwError("Naya password kam az kam 6 characters ka hona chahiye")
+    if (pwForm.newPassword !== pwForm.confirmPassword)
+      return setPwError("Naya password aur confirm password match nahi karte")
+    if (pwForm.newPassword === pwForm.currentPassword)
+      return setPwError("Naya password purane password se different hona chahiye")
+
+    try {
+      setPwLoading(true)
+      const res = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          currentPassword: pwForm.currentPassword,
+          newPassword: pwForm.newPassword,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.message || "Password change nahi ho saka")
+      setPwSuccess(data.message || "Password successfully change ho gaya")
+      setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
+    } catch (err) {
+      setPwError(err.message)
+    } finally {
+      setPwLoading(false)
+    }
+  }
 
   const fetchDashboardData = async (showRefreshLoader = false) => {
     if (!authToken) return
@@ -233,6 +283,59 @@ const Dashboard = ({ onTabChange, authToken, userRole, username, onLogout }) => 
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
+        {/* Change Password Modal (admin) */}
+        {showPwModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                  <Key className="h-5 w-5 text-violet-600" />Change Password
+                </h2>
+                <button onClick={closePwModal} className="text-slate-400 hover:text-slate-700">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleChangePassword} className="space-y-4">
+                {[
+                  ["currentPassword", "Current Password"],
+                  ["newPassword", "New Password"],
+                  ["confirmPassword", "Confirm New Password"],
+                ].map(([key, label]) => (
+                  <div key={key}>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">{label}</label>
+                    <input
+                      type="password"
+                      value={pwForm[key]}
+                      onChange={(e) => setPwForm({ ...pwForm, [key]: e.target.value })}
+                      required
+                      className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 transition-all"
+                    />
+                  </div>
+                ))}
+
+                {pwError && (
+                  <div className="bg-red-50 border-2 border-red-200 px-4 py-3 rounded-xl text-sm text-red-700 font-medium">{pwError}</div>
+                )}
+                {pwSuccess && (
+                  <div className="bg-emerald-50 border-2 border-emerald-200 px-4 py-3 rounded-xl text-sm text-emerald-700 font-medium">{pwSuccess}</div>
+                )}
+
+                <div className="flex gap-3 pt-2">
+                  <button type="button" onClick={closePwModal}
+                    className="flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-all">
+                    {pwSuccess ? "Close" : "Cancel"}
+                  </button>
+                  <button type="submit" disabled={pwLoading}
+                    className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 text-white font-semibold disabled:opacity-50 transition-all">
+                    {pwLoading ? "Saving..." : "Update Password"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {/* Header */}
         <div className="mb-10">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -270,6 +373,12 @@ const Dashboard = ({ onTabChange, authToken, userRole, username, onLogout }) => 
                   className="px-6 py-2.5 bg-gradient-to-r from-violet-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-violet-500/50 disabled:opacity-50 transition-all flex items-center gap-2 font-semibold">
                   <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />Refresh
                 </button>
+                {userRole === "admin" && (
+                  <button onClick={() => setShowPwModal(true)}
+                    className="px-6 py-2.5 bg-slate-800 text-white rounded-xl hover:shadow-lg hover:shadow-slate-500/50 transition-all flex items-center gap-2 font-semibold">
+                    <Key className="h-4 w-4" />Change Password
+                  </button>
+                )}
                 <button onClick={() => onLogout(false)}
                   className="px-6 py-2.5 bg-red-600 text-white rounded-xl hover:shadow-lg hover:shadow-red-500/50 transition-all flex items-center gap-2 font-semibold">
                   <LogOut className="h-4 w-4" />Logout

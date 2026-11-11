@@ -91,7 +91,7 @@ exports.login = async (req, res) => {
     const token = jwt.sign(
       { userId: user._id, role: user.role },
       process.env.SECURE_KEY,
-      { expiresIn: '1m' }
+      { expiresIn: '10m' }
     );
 
     res.json({
@@ -104,6 +104,44 @@ exports.login = async (req, res) => {
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ message: 'Error logging in', error: error.message });
+  }
+};
+
+// ─── CHANGE PASSWORD ──────────────────────────────────────────────────────────
+// Logged-in user apna password change kare. verifyToken middleware req.user set karta hai.
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: 'Current password and new password are required' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ message: 'New password must be different from current password' });
+    }
+
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Purana password verify karo
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Current password is incorrect' });
+    }
+
+    // Naya password hash karke save karo
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+
+    res.json({ message: 'Password changed successfully' });
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({ message: 'Error changing password', error: error.message });
   }
 };
 
@@ -152,7 +190,7 @@ exports.refreshToken = async (req, res) => {
     const newToken = jwt.sign(
       { userId: user._id, role: user.role },
       process.env.SECURE_KEY,
-      { expiresIn: '1m' }
+      { expiresIn: '10m' }
     );
 
     res.json({
