@@ -10,7 +10,6 @@ const app = express()
 app.use(
   cors({
     origin: [
-      "https://denminlocker-84mg.vercel.app",
       "https://bholajeefabrics-software.vercel.app",
       "https://bholajeefabrics-software-yy2n.vercel.app",
     ],
