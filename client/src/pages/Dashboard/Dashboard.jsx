@@ -106,11 +106,11 @@ const Dashboard = ({ onTabChange, authToken, userRole, username, onLogout }) => 
     setPwSuccess("")
 
     if (pwForm.newPassword.length < 6)
-      return setPwError("Naya password kam az kam 6 characters ka hona chahiye")
+      return setPwError("New password must be at least 6 characters long")
     if (pwForm.newPassword !== pwForm.confirmPassword)
-      return setPwError("Naya password aur confirm password match nahi karte")
+      return setPwError("New password and confirm password do not match")
     if (pwForm.newPassword === pwForm.currentPassword)
-      return setPwError("Naya password purane password se different hona chahiye")
+      return setPwError("New password must be different from the current password")
 
     try {
       setPwLoading(true)
@@ -126,8 +126,8 @@ const Dashboard = ({ onTabChange, authToken, userRole, username, onLogout }) => 
         }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.message || "Password change nahi ho saka")
-      setPwSuccess(data.message || "Password successfully change ho gaya")
+      if (!res.ok) throw new Error(data.message || "Failed to change password")
+      setPwSuccess(data.message || "Password changed successfully")
       setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
     } catch (err) {
       setPwError(err.message)
