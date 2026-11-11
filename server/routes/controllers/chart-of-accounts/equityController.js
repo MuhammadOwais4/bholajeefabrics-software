@@ -1,5 +1,5 @@
 const Equity = require("../../models/chart-of-accounts/Equity")
-const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
+const { checkDuplicateName, findSimilarNames } = require("../../helpers/duplicateNameCheck")
 
 // Get all equity accounts
 const getAllEquity = async (req, res) => {

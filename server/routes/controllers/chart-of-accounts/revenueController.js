@@ -1,4 +1,4 @@
-const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
+const { checkDuplicateName, findSimilarNames } = require("../../helpers/duplicateNameCheck")
 const Revenue = require("../../models/chart-of-accounts/Revenue")
 
 // Get all revenue accounts

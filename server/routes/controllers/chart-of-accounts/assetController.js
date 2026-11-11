@@ -1,6 +1,6 @@
 const Asset = require("../../models/chart-of-accounts/Asset")
 const { eventNames } = require("../../models/chart-of-accounts/Asset")
-const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
+const { checkDuplicateName, findSimilarNames } = require("../../helpers/duplicateNameCheck")
 
 // Get all assets
 const getAllAssets = async (req, res) => {

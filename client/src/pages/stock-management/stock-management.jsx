@@ -19,7 +19,7 @@ import {
   RotateCcw,
 } from "lucide-react"
 
-const productCategories = [ "Fabric",]
+const productCategories = [ "Fabric"]
 
 const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
   const formatDateToDDMMYYYY = (date) => {

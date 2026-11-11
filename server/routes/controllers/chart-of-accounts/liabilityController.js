@@ -1,5 +1,5 @@
 const Liability = require("../../models/chart-of-accounts/Liabilitys")
-const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
+const { checkDuplicateName, findSimilarNames } = require("../../helpers/duplicateNameCheck")
 
 // Get all liabilities
 const getAllLiabilities = async (req, res) => {

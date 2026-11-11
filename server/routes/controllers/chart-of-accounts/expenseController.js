@@ -1,6 +1,6 @@
 const Expense = require("../../models/chart-of-accounts/Expense")
 const mongoose = require("mongoose")
-const { checkDuplicateName } = require("../../helpers/duplicateNameCheck")
+const { checkDuplicateName, findSimilarNames } = require("../../helpers/duplicateNameCheck")
 // Get all expenses
 const getAllExpenses = async (req, res) => {
   try {
