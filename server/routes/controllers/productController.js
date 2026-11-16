@@ -81,6 +81,7 @@ const createProduct = async (req, res) => {
       saleRate,
       quantity,
       serialNumber,
+      meter,
       expiryDate,
       vendorName,
       vendorPhone,
@@ -160,6 +161,7 @@ const createProduct = async (req, res) => {
     }
 
     if (serialNumber && serialNumber.trim() !== "") productData.serialNumber = serialNumber.trim()
+    if (meter !== undefined && meter !== "" && meter !== null) productData.meter = Number(meter)
     if (expiryDate) productData.expiryDate = new Date(expiryDate)
     if (vendorName) productData.vendorName = vendorName
     if (vendorPhone) productData.vendorPhone = vendorPhone
@@ -206,6 +208,7 @@ const updateProduct = async (req, res) => {
       saleRate,
       quantity,
       serialNumber,
+      meter,
       expiryDate,
       vendorName,
       vendorPhone,
@@ -296,6 +299,8 @@ const updateProduct = async (req, res) => {
       const rate = purchaseRate !== undefined ? purchaseRate : currentProduct.purchaseRate
       updateData.balanceAmount = quantity * rate
     }
+    if (meter !== undefined)
+      updateData.meter = meter === "" || meter === null ? 0 : Number(meter)
     if (serialNumber !== undefined)
       updateData.serialNumber = serialNumber && serialNumber.trim() !== "" ? serialNumber.trim() : null
     if (expiryDate !== undefined) updateData.expiryDate = expiryDate ? new Date(expiryDate) : null
@@ -394,6 +399,7 @@ const getProductStock = async (req, res) => {
       potentialRevenue: product.quantity * product.saleRate,
       potentialProfit: product.quantity * product.saleRate - product.quantity * product.purchaseRate,
       serialNumber: product.serialNumber,
+      meter: product.meter || 0,
       expiryDate: product.expiryDate,
       vendorName: product.vendorName,
       purchaseType: product.purchaseType,
@@ -659,6 +665,7 @@ const getProductSummary = async (req, res) => {
       vendor: product.vendorName,
       purchaseType: product.purchaseType,
       serialNumber: product.serialNumber,
+      meter: product.meter || 0,
       vendorBillNumber: product.vendorBillNumber,
       expiryDate: product.expiryDate,
       notes: product.notes,

@@ -77,7 +77,7 @@ exports.getSales = async (req, res) => {
 // Get single sale
 exports.getSale = async (req, res) => {
   try {
-    const sale = await Sale.findById(req.params.id).populate("product", "name purchaseRate saleRate")
+    const sale = await Sale.findById(req.params.id).populate("product", "name purchaseRate saleRate meter")
 
     if (!sale) {
       return res.status(404).json({
@@ -155,7 +155,7 @@ exports.createSale = async (req, res) => {
     product.quantity -= Number.parseInt(finalQuantity)
     await product.save()
 
-    const populatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate")
+    const populatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate meter")
 
     try {
       await Notification.create({
@@ -209,7 +209,7 @@ exports.getReturns = async (req, res) => {
       returnedQuantity: { $gt: 0 },
       ...query
     })
-      .populate("product", "name")
+      .populate("product", "name meter")
       .sort({ "returnHistory.date": -1 })
       .limit(Number.parseInt(limit) || 100)
       .skip(Number.parseInt(offset) || 0)
@@ -337,7 +337,7 @@ exports.returnSale = async (req, res) => {
     }
 
     // Populate and return updated sale
-    const updatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate")
+    const updatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate meter")
 
     res.status(200).json({
       success: true,
@@ -439,7 +439,7 @@ exports.getRecentSales = async (req, res) => {
     const { limit = 10 } = req.query
 
     const recentSales = await Sale.find({})
-      .populate("product", "name category")
+      .populate("product", "name category meter")
       .sort({ createdAt: -1 })
       .limit(Number.parseInt(limit))
 
@@ -550,7 +550,7 @@ exports.updateSale = async (req, res) => {
 
     await sale.save()
 
-    const updatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate")
+    const updatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate meter")
 
     res.status(200).json({
       success: true,

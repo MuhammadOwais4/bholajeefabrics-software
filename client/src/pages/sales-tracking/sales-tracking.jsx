@@ -1263,6 +1263,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Invoice</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Meter</th>
                   {/* ── FIX: Customer column heading updated ── */}
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer (Code — Name)</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sale Type</th>
@@ -1280,6 +1281,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 font-mono font-semibold">{sale.invoice || "N/A"}</td>
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(sale.date).toLocaleDateString()}</td>
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">{sale.product?.name || sale.productName || "Unknown"}</td>
+                      <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-right">{sale.product?.meter ? `${sale.product.meter} m` : "-"}</td>
                       {/* ── FIX: Table mein account code — naam format ── */}
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                         {sale.customer?.code ? (

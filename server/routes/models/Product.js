@@ -35,7 +35,7 @@ const productSchema = new mongoose.Schema(
       required: [true, "Category is required"],
       trim: true,
       enum: {
-        values: ["Electronics", "Furniture", "Stationery", "Kitchenware", "Clothing", "Food", "Garments","Accessories", "Fabric", "Other" ],
+        values: ["Electronics", "Furniture", "Stationery", "Kitchenware", "Clothing", "Food", "Garments","Accessories", "Other" ],
         message: "{VALUE} is not a valid category",
       },
     },
@@ -95,6 +95,11 @@ const productSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
       maxlength: [50, "Serial number cannot exceed 50 characters"],
+    },
+    meter: {
+      type: Number,
+      min: [0, "Meter cannot be negative"],
+      default: 0,
     },
     vendorBillNumber: {
       type: String,
