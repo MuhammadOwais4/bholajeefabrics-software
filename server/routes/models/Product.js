@@ -35,7 +35,7 @@ const productSchema = new mongoose.Schema(
       required: [true, "Category is required"],
       trim: true,
       enum: {
-        values: ["Electronics", "Furniture", "Stationery", "Kitchenware", "Clothing", "Food", "Garments","Accessories", "Fabrics", "Other" ],
+        values: ["Electronics", "Furniture", "Stationery", "Kitchenware", "Clothing", "Food", "Garments","Accessories", "Other" ],
         message: "{VALUE} is not a valid category",
       },
     },
@@ -100,6 +100,11 @@ const productSchema = new mongoose.Schema(
       type: Number,
       min: [0, "Meter cannot be negative"],
       default: 0,
+    },
+    purchaseMeter: {
+      type: Number,
+      default: 0,
+      min: [0, "Purchase meter cannot be negative"],
     },
     vendorBillNumber: {
       type: String,

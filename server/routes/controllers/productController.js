@@ -162,6 +162,7 @@ const createProduct = async (req, res) => {
 
     if (serialNumber && serialNumber.trim() !== "") productData.serialNumber = serialNumber.trim()
     if (meter !== undefined && meter !== "" && meter !== null) productData.meter = Number(meter)
+    productData.purchaseMeter = productData.meter || 0
     if (expiryDate) productData.expiryDate = new Date(expiryDate)
     if (vendorName) productData.vendorName = vendorName
     if (vendorPhone) productData.vendorPhone = vendorPhone
@@ -400,6 +401,7 @@ const getProductStock = async (req, res) => {
       potentialProfit: product.quantity * product.saleRate - product.quantity * product.purchaseRate,
       serialNumber: product.serialNumber,
       meter: product.meter || 0,
+      purchaseMeter: product.purchaseMeter || 0,
       expiryDate: product.expiryDate,
       vendorName: product.vendorName,
       purchaseType: product.purchaseType,

@@ -19,7 +19,7 @@ import {
   RotateCcw,
 } from "lucide-react"
 
-const productCategories = [ "Fabrics",]
+const productCategories = [ "Garments","Accessories",]
 
 const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
   const formatDateToDDMMYYYY = (date) => {
@@ -188,6 +188,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           notes: product.notes || "",
           serialNumber: product.serialNumber || "",
           meter: product.meter || 0,
+          purchaseMeter: product.purchaseMeter || 0,
           vendorName: vendorNameStr,
           vendorBillNumber: product.vendorBillNumber || "",
           grn: product.grn || "",
@@ -853,7 +854,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              {["Date","GRN No.","Product Name","Category","Meter","Vendor"].map(h => (
+              {["Date","GRN No.","Product Name","Category","Purchase Meter","Balance Meter","Vendor"].map(h => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
               ))}
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Qty</th>
@@ -878,7 +879,8 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{entry.grn || "-"}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{entry.itemName}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{entry.category}</td>
-                  <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{entry.meter ? `${entry.meter} m` : "-"}</td>
+                  <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{entry.purchaseMeter ? `${entry.purchaseMeter} m` : "-"}</td>
+                  <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{entry.meter ? `${entry.meter} m` : "-"}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{entry.vendorName || "-"}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900 text-right">{entry.purchaseQuantity}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-right">{formatCurrency(entry.purchaseRate)}</td>
@@ -1310,7 +1312,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[
                     ["Product Name", selectedEntry.itemName],["Category", selectedEntry.category],
-                    ["Serial Number", selectedEntry.serialNumber||"N/A"],["Meter", selectedEntry.meter ? `${selectedEntry.meter} m` : "N/A"],["GRN Number", selectedEntry.grn||"N/A"],
+                    ["Serial Number", selectedEntry.serialNumber||"N/A"],["Purchase Meter", selectedEntry.purchaseMeter ? `${selectedEntry.purchaseMeter} m` : "N/A"],["Balance Meter", selectedEntry.meter ? `${selectedEntry.meter} m` : "N/A"],["GRN Number", selectedEntry.grn||"N/A"],
                     ["Date Added", selectedEntry.date],["Expiry Date", selectedEntry.expiryDate ? formatDateToDDMMYYYY(selectedEntry.expiryDate) : "N/A"],
                   ].map(([label, val]) => (
                     <div key={label}><label className="block text-sm font-medium text-gray-700">{label}</label><p className="text-sm text-gray-900">{val}</p></div>

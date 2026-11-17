@@ -42,8 +42,13 @@ const SaleSchema = new mongoose.Schema(
     // Sale Information
     saleQuantity: {
       type: Number,
-      required: [true, "Sale quantity is required"],
-      min: [1, "Sale quantity must be at least 1"],
+      default: 0,
+      min: [0, "Sale quantity cannot be negative"],
+    },
+    saleMeter: {
+      type: Number,
+      default: 0,
+      min: [0, "Sale meter cannot be negative"],
     },
     saleRate: {
       type: Number,

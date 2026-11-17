@@ -62,6 +62,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
     date: getCurrentDate(),
     productId: "",
     quantity: "",
+    meter: "",
     salePrice: "",
     customer: "",
     customerName: "",
@@ -485,6 +486,9 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
         if (availableStock < formData.quantity) throw new Error(`Only ${availableStock} units available in stock!`)
       }
 
+      if (!Number(formData.quantity) && !Number(formData.meter)) throw new Error("Enter quantity or meter")
+      if (Number(formData.meter) > (product.meter || 0)) throw new Error(`Only ${product.meter || 0} m available in stock!`)
+
       const saleData = {
         product:       formData.productId,
         itemName:      product.name,
@@ -494,6 +498,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
         saleAccount:   formData.saleAccount || "",
         saleType:      formData.saleType || "",
         quantity:      Number(formData.quantity),
+        saleMeter:     Number(formData.meter) || 0,
         salePrice:     Number(formData.salePrice),
         customer:      formData.customer || null,
         customerName:  formData.customerName || "",
@@ -545,6 +550,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
       date: getCurrentDate(),
       productId: "",
       quantity: "",
+      meter: "",
       salePrice: "",
       customer: "",
       customerName: "",
@@ -578,6 +584,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
       date:          saleDate,
       productId,
       quantity:      saleQty,
+      meter:         sale.saleMeter ? String(sale.saleMeter) : "",
       salePrice:     saleRate,
       customer:      customerId,
       customerName:  sale.customerName || "",
@@ -885,7 +892,8 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
 
   // ─── Product Lists ────────────────────────────────────────────────────────────
 
-  const availableProducts = products.filter((p) => p && (p.quantity || 0) > 0)
+  const availableProducts = products.filter((p) => p && ((p.quantity || 0) > 0 || (p.meter || 0) > 0))
+  const selectedProductMeter = products.find((p) => (p._id || p.id) === formData.productId)?.meter || 0
 
   const editableProducts = isEditing
     ? products.filter((p) => {
@@ -1281,7 +1289,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 font-mono font-semibold">{sale.invoice || "N/A"}</td>
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(sale.date).toLocaleDateString()}</td>
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">{sale.product?.name || sale.productName || "Unknown"}</td>
-                      <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-right">{sale.product?.meter ? `${sale.product.meter} m` : "-"}</td>
+                      <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-right">{sale.saleMeter ? `${sale.saleMeter} m` : "-"}</td>
                       {/* ── FIX: Table mein account code — naam format ── */}
                       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                         {sale.customer?.code ? (
@@ -1502,7 +1510,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                     <option value="">Select Product</option>
                     {(isEditing ? editableProducts : availableProducts).map((product) => (
                       <option key={product._id || product.id} value={product._id || product.id}>
-                        {product.name} - Stock: {product.quantity || 0} - PKR {product.saleRate || product.price || 0}
+                        {product.name} - Stock: {product.quantity || 0} - Meter: {product.meter || 0} m - PKR {product.saleRate || product.price || 0}
                       </option>
                     ))}
                   </select>
@@ -1514,7 +1522,14 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                       <span className="text-gray-500">(Max: {maxQuantity}{isEditing ? " — stock + sale qty" : ""})</span>
                     )}
                   </label>
-                  <input type="number" name="quantity" value={formData.quantity} onChange={handleChange} className="w-full p-2 border rounded-md" min="1" max={maxQuantity} required disabled={isSubmitting} />
+                  <input type="number" name="quantity" value={formData.quantity} onChange={handleChange} className="w-full p-2 border rounded-md" min="0" max={maxQuantity} disabled={isSubmitting} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Meter (m){" "}
+                    {selectedProductMeter > 0 && <span className="text-gray-500">(Max: {selectedProductMeter} m)</span>}
+                  </label>
+                  <input type="number" name="meter" value={formData.meter} onChange={handleChange} className="w-full p-2 border rounded-md" min="0" max={selectedProductMeter || undefined} step="0.01" disabled={isSubmitting} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Sale Price (PKR)</label>

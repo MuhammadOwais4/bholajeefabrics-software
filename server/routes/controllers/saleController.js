@@ -117,13 +117,15 @@ exports.createSale = async (req, res) => {
       notes,
       saleType,
       saleAccount,
+      saleMeter,
     } = req.body
 
-    const finalQuantity = saleQuantity || quantity
+    const finalQuantity = Number.parseInt(saleQuantity || quantity) || 0
+    const finalMeter = Number.parseFloat(saleMeter) || 0
     const finalSaleRate = saleRate || salePrice
 
-    if (!productId || !finalQuantity || !finalSaleRate) {
-      return res.status(400).json({ success: false, message: "Product, sale quantity, and sale rate are required" })
+    if (!productId || (!finalQuantity && !finalMeter) || !finalSaleRate) {
+      return res.status(400).json({ success: false, message: "Product, sale quantity or meter, and sale rate are required" })
     }
 
     if (customerPhone && !/^\+?[1-9]\d{1,14}$/.test(customerPhone)) {
@@ -132,14 +134,18 @@ exports.createSale = async (req, res) => {
 
     const product = await Product.findById(productId)
     if (!product) return res.status(404).json({ success: false, message: "Product not found" })
-    if (product.quantity < finalQuantity) {
+    if (finalQuantity > 0 && product.quantity < finalQuantity) {
       return res.status(400).json({ success: false, message: `Not enough stock available. Only ${product.quantity} units in stock.` })
+    }
+    if (finalMeter > 0 && (product.meter || 0) < finalMeter) {
+      return res.status(400).json({ success: false, message: `Not enough meter available. Only ${product.meter || 0} m in stock.` })
     }
 
     const sale = await Sale.create({
       product:       productId,
       itemName:      itemName || product.name,
-      saleQuantity:  Number.parseInt(finalQuantity),
+      saleQuantity:  finalQuantity,
+      saleMeter:     finalMeter,
       saleRate:      Number.parseFloat(finalSaleRate),
       quantity:      Number.parseInt(finalQuantity),
       salePrice:     Number.parseFloat(finalSaleRate),
@@ -152,7 +158,8 @@ exports.createSale = async (req, res) => {
       saleAccount:   saleAccount || null,
     })
 
-    product.quantity -= Number.parseInt(finalQuantity)
+    product.quantity -= finalQuantity
+    product.meter = Math.max(0, (product.meter || 0) - finalMeter)
     await product.save()
 
     const populatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate meter")
@@ -590,7 +597,8 @@ exports.deleteSale = async (req, res) => {
     // Restore product stock
     const product = await Product.findById(sale.product)
     if (product) {
-      product.quantity += sale.saleQuantity
+      product.quantity += sale.saleQuantity || 0
+      product.meter = (product.meter || 0) + (sale.saleMeter || 0)
       await product.save()
     }
 
