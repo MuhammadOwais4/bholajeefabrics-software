@@ -110,6 +110,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
   })
   const [returns, setReturns] = useState([])
   const [showReturns, setShowReturns] = useState(false)
+  const [lastSaved, setLastSaved] = useState(null)
 
   // ─── Data Fetching ────────────────────────────────────────────────────────────
 
@@ -464,6 +465,10 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
     e.preventDefault()
     setIsSubmitting(true)
     setError(null)
+    setLastSaved(null)
+    const addAnother = !isEditing && e.nativeEvent?.submitter?.name === "addAnother"
+    let freshProducts = []
+    let savedInvoice = null
 
     try {
       const product = products.find((p) => (p._id || p.id) === formData.productId)
@@ -482,8 +487,10 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
           )
         }
       } else {
-        if (availableStock <= 0) throw new Error("Product is out of stock!")
-        if (availableStock < formData.quantity) throw new Error(`Only ${availableStock} units available in stock!`)
+        if (Number(formData.quantity) > 0) {
+          if (availableStock <= 0) throw new Error("Product is out of stock!")
+          if (availableStock < formData.quantity) throw new Error(`Only ${availableStock} units available in stock!`)
+        }
       }
 
       if (!Number(formData.quantity) && !Number(formData.meter)) throw new Error("Enter quantity or meter")
@@ -518,6 +525,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
       } else {
         result = await ApiHandler.createSale(saleData)
         const newSale = result.data
+        savedInvoice = newSale.invoice || null
         setSales((prev) => (Array.isArray(prev) ? [...prev, newSale] : [newSale]))
         if (newSale.invoice && onNotification) {
           onNotification({
@@ -531,12 +539,21 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
       }
 
       try {
-        await Promise.all([fetchProducts(), fetchStockEntries()])
+        const [fp] = await Promise.all([fetchProducts(), fetchStockEntries()])
+        freshProducts = Array.isArray(fp) ? fp : []
       } catch (refreshError) {
         console.warn("Failed to refresh data:", refreshError)
       }
 
-      resetForm()
+      if (addAnother) {
+        // Modal band nahi hoga: product, customer, date, price barqarar rahen gey; sirf qty/meter/notes clear honge
+        const p = freshProducts.find((x) => (x._id || x.id) === formData.productId)
+        setMaxQuantity(p ? p.quantity || 0 : 0)
+        setFormData((prev) => ({ ...prev, quantity: "", meter: "", notes: "" }))
+        setLastSaved({ invoice: savedInvoice })
+      } else {
+        resetForm()
+      }
     } catch (error) {
       setError(error.message || "Failed to record sale")
     } finally {
@@ -958,7 +975,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
           </button>
           <button
             className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={() => setShowForm(true)}
+            onClick={() => { setLastSaved(null); setShowForm(true) }}
             disabled={isLoading || availableProducts.length === 0}
             title={availableProducts.length === 0 ? "No products available in stock" : "Record New Sale"}
           >
@@ -1493,6 +1510,12 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                 <AlertCircle className="h-4 w-4 text-red-500" /><span className="text-red-700 text-sm">{error}</span>
               </div>
             )}
+            {lastSaved && (
+              <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-md text-sm text-green-800 flex items-center justify-between">
+                <span>✓ Sale saved{lastSaved.invoice ? ` — Invoice ${lastSaved.invoice}` : ""}. Agli sale ka data enter karein.</span>
+                <button type="button" onClick={() => setLastSaved(null)} className="text-green-700 hover:text-green-900"><X className="h-4 w-4" /></button>
+              </div>
+            )}
             {isEditing && (
               <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-md text-sm text-amber-800">
                 ✏️ <strong>Edit Mode</strong> — Aap existing sale edit kar rahe hain. Max quantity mein is sale ki purani quantity bhi shamil hai.
@@ -1607,10 +1630,20 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
               </div>
               <div className="mt-6 flex justify-end space-x-3">
                 <button type="button" onClick={resetForm} className="px-4 py-2 border rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-50" disabled={isSubmitting}>Cancel</button>
+                {!isEditing && (
+                  <button
+                    type="submit"
+                    name="addAnother"
+                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 flex items-center gap-2"
+                    disabled={isSubmitting || !formData.productId || !(formData.quantity || formData.meter) || !formData.salePrice}
+                  >
+                    Record &amp; Add Another
+                  </button>
+                )}
                 <button
                   type="submit"
                   className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
-                  disabled={isSubmitting || !formData.productId || !formData.quantity || !formData.salePrice}
+                  disabled={isSubmitting || !formData.productId || !(formData.quantity || formData.meter) || !formData.salePrice}
                 >
                   {isSubmitting && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>}
                   {isEditing ? "Update" : "Record"} Sale
