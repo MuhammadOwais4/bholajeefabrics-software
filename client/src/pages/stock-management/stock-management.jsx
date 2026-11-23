@@ -857,14 +857,14 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
               {["Date","GRN No.","Product Name","Category","Purchase Meter","Balance Meter","Vendor"].map(h => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
               ))}
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Qty</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Than</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Rate</th>
               {/* ✅ KEY COLUMN: Purchase Amount = Qty × Rate */}
               <th className="px-4 py-3 text-right text-xs font-medium text-blue-600 uppercase tracking-wider bg-blue-50">
                 Purchase Amount
 
               </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Qty</th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Than</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Amount</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Sale Rate</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Potential Profit</th>
@@ -993,7 +993,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
             <form onSubmit={handleReturnSubmit}>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Return Quantity <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Return Than<span className="text-red-500">*</span></label>
                   <input type="number" name="returnQuantity" value={returnFormData.returnQuantity} onChange={handleReturnChange} required min="1" max={selectedProductForReturn.balanceQuantity}
                     className="w-full p-2 border rounded-md focus:ring-2 focus:ring-orange-500" placeholder="Enter quantity to return" />
                   <p className="text-xs text-gray-500 mt-1">Maximum: {selectedProductForReturn.balanceQuantity} units</p>
@@ -1099,7 +1099,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                   <h3 className="text-lg font-medium text-gray-900 mb-3">Quantity & Pricing</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Quantity <span className="text-red-500">*</span></label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Than <span className="text-red-500">*</span></label>
                       <input type="number" name="quantity" value={formData.quantity} onChange={handleChange} required min="0"
                         className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Enter quantity" />
                     </div>
