@@ -7,13 +7,14 @@ const app = express()
 
 // Middleware
 // CORS: sirf ye frontends API call kar sakte hain
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean)
+
 app.use(
   cors({
-    origin: [
-      "https://denminlocker-84mg.vercel.app",
-      "https://bholajeefabrics-software.vercel.app",
-      "https://bholajeefabrics-software-yy2n.vercel.app",
-    ],
+    origin: allowedOrigins.length ? allowedOrigins : true,
     credentials: true,
   })
 )

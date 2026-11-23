@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 const COLORS = ["#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#ec4899"]
-const API_BASE_URL = "https://bholajeefabrics-software.vercel.app"
+const API_BASE_URL = `${import.meta.env.VITE_API_ORIGIN}/api`
 
 const apiClient = {
   get: async (url, token) => {
@@ -114,7 +114,7 @@ const Dashboard = ({ onTabChange, authToken, userRole, username, onLogout }) => 
 
     try {
       setPwLoading(true)
-      const res = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+      const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -33,7 +33,7 @@ import OverheadPayment from "./pages/Accounts/Overhead-Payment/Overhead-Payment.
 import Icon from "./assets/icon.png"; // Header ka logo
 
 // Backend ka base URL (login API yahin hit hoti hai)
-const AUTH_BASE_URL = "https://bholajeefabrics-software.vercel.app/api";
+const AUTH_BASE_URL = `${import.meta.env.VITE_API_ORIGIN}/api`;
 // Idle timeout: 60 * 10000 = 600000 ms = 10 minute. Itni der koi activity na ho to auto logout
 const IDLE_TIMEOUT = 60 * 10000; // 10 minute
 

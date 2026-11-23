@@ -4,7 +4,7 @@ import { Search, Filter, Calendar, FileText, AlertCircle, Loader2 } from "lucide
 const ApiHandler = {
   getVouchers: async (filters) => {
     // const response = await fetch(`https://stock-management-system-lime.vercel.app/api/vouchers?${new URLSearchParams(filters)}`);
-    const response = await fetch(`https://bholajeefabrics-software.vercel.app/api/vouchers?${new URLSearchParams(filters)}`);
+    const response = await fetch(`${import.meta.env.VITE_API_ORIGIN}/api/vouchers?${new URLSearchParams(filters)}`);
     if (!response.ok) throw new Error("Failed to fetch vouchers");
     return await response.json();
   },

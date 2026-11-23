@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 // const API_BASE_URL = "http://localhost:5000/api"
-const API_BASE_URL = "https://bholajeefabrics-software.vercel.app/api"
+const API_BASE_URL = `${import.meta.env.VITE_API_ORIGIN}/api`
 const format = (n) => {
   const num = Number.parseFloat(n) || 0
   return num === 0 ? "0" : num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })

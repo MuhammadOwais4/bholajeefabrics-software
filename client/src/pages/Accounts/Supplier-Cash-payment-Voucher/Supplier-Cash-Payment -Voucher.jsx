@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 
-const BASE_URL = "https://bholajeefabrics-software.vercel.app";
+const BASE_URL = import.meta.env.VITE_API_ORIGIN;
 const getToken = () => localStorage.getItem("token") || sessionStorage.getItem("token") || "";
 
 const http = {

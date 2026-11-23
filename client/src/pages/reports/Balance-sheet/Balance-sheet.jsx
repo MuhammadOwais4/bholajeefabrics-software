@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Calendar, RefreshCw, Printer } from "lucide-react";
 
-const API = "https://bholajeefabrics-software.vercel.app/api";
+const API = `${import.meta.env.VITE_API_ORIGIN}/api`;
 
 function BalanceSheet() {
   const [startDate, setStartDate] = useState("");
