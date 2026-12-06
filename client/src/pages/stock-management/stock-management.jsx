@@ -153,7 +153,8 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
         const saleRate = product.saleRate || 0
 
         // ✅ KEY FIX: Purchase Amount = Purchase Qty × Purchase Rate (always)
-        const useMeterRate = product.rateBasis === "METER"
+        // Meter hai to rate per meter (purane products bhi, jin ka rateBasis QUANTITY save hua)
+        const useMeterRate = product.rateBasis === "METER" || (product.purchaseMeter || product.meter || 0) > 0
         const purchaseAmount = (useMeterRate ? product.purchaseMeter || product.meter || 0 : purchaseQuantity) * purchaseRate
 
         // Balance = current remaining stock
@@ -190,7 +191,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           serialNumber: product.serialNumber || "",
           meter: product.meter || 0,
           purchaseMeter: product.purchaseMeter || 0,
-          rateBasis: product.rateBasis || "QUANTITY",
+          rateBasis: useMeterRate ? "METER" : "QUANTITY",
           vendorName: vendorNameStr,
           vendorBillNumber: product.vendorBillNumber || "",
           grn: product.grn || "",
