@@ -19,7 +19,7 @@ import {
   RotateCcw,
 } from "lucide-react"
 
-const productCategories = [ "Fabrics"]
+const productCategories = [ "Garments","Accessories",]
 
 const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
   const formatDateToDDMMYYYY = (date) => {
@@ -190,6 +190,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           serialNumber: product.serialNumber || "",
           meter: product.meter || 0,
           purchaseMeter: product.purchaseMeter || 0,
+          rateBasis: product.rateBasis || "QUANTITY",
           vendorName: vendorNameStr,
           vendorBillNumber: product.vendorBillNumber || "",
           grn: product.grn || "",
@@ -889,7 +890,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                   <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900 text-right">{entry.purchaseQuantity}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900 text-right">{formatCurrency(entry.purchaseRate)}</td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm text-blue-700 text-right font-bold bg-blue-50">
-                    {formatCurrency(entry.purchaseQuantity * entry.purchaseRate)}
+                    {formatCurrency(entry.purchaseAmount)}
                    
                   </td>
                   <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900 text-right">{entry.balanceQuantity}</td>
@@ -1286,7 +1287,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
                     { label:"Purchase Quantity", value:`${selectedEntry.purchaseQuantity} units`, sub:"Original qty", color:"text-blue-600" },
-                    { label:"Purchase Amount", value:formatCurrency(selectedEntry.purchaseQuantity * selectedEntry.purchaseRate), sub:`${selectedEntry.purchaseQuantity} × ${formatCurrency(selectedEntry.purchaseRate)}`, color:"text-blue-600" },
+                    { label:"Purchase Amount", value:formatCurrency(selectedEntry.purchaseAmount), sub: selectedEntry.rateBasis === "METER" ? `${selectedEntry.purchaseMeter || selectedEntry.meter} m × ${formatCurrency(selectedEntry.purchaseRate)}` : `${selectedEntry.purchaseQuantity} × ${formatCurrency(selectedEntry.purchaseRate)}`, color:"text-blue-600" },
                     { label:"Balance Quantity", value:`${selectedEntry.balanceQuantity} units`, sub:"Current stock", color:"text-green-600" },
                     { label:"Balance Amount", value:formatCurrency(selectedEntry.balanceAmount), sub:"Balance × Purchase Rate", color:"text-green-600" },
                   ].map(s => (
