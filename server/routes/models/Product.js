@@ -106,6 +106,11 @@ const productSchema = new mongoose.Schema(
       default: 0,
       min: [0, "Purchase meter cannot be negative"],
     },
+    rateBasis: {
+      type: String,
+      enum: ["QUANTITY", "METER"],
+      default: "QUANTITY",
+    },
     vendorBillNumber: {
       type: String,
       trim: true,
@@ -216,8 +221,9 @@ productSchema.virtual("balancePercentage").get(function () {
 
 // Pre-save middleware to calculate balance amount
 productSchema.pre("save", function (next) {
-  // Calculate balance amount based on current quantity and purchase rate
-  this.balanceAmount = this.quantity * this.purchaseRate
+  // Balance amount: meter basis (rate per meter) or quantity basis
+  const base = this.rateBasis === "METER" ? this.meter || 0 : this.quantity
+  this.balanceAmount = base * this.purchaseRate
   next()
 })
 

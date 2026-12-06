@@ -532,7 +532,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
             id: Date.now(),
             type: "sale",
             title: "Sale Recorded",
-            message: `Sale Invoice ${newSale.invoice}: ${formData.quantity} ${product.name} for PKR ${(formData.salePrice * formData.quantity).toFixed(2)}`,
+            message: `Sale Invoice ${newSale.invoice}: ${formData.quantity} ${product.name} for PKR ${(formData.salePrice * saleBasisQty).toFixed(2)}`,
             date: new Date().toISOString(),
           })
         }
@@ -911,6 +911,8 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
 
   const availableProducts = products.filter((p) => p && ((p.quantity || 0) > 0 || (p.meter || 0) > 0))
   const selectedProductMeter = products.find((p) => (p._id || p.id) === formData.productId)?.meter || 0
+  // Meter entered ho to amount per meter, warna per quantity
+  const saleBasisQty = Number(formData.meter) > 0 ? Number(formData.meter) : Number(formData.quantity) || 0
 
   const editableProducts = isEditing
     ? products.filter((p) => {
@@ -1555,7 +1557,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                   <input type="number" name="meter" value={formData.meter} onChange={handleChange} className="w-full p-2 border rounded-md" min="0" max={selectedProductMeter || undefined} step="0.01" disabled={isSubmitting} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Sale Price (PKR)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Sale Price (PKR) — meter entered ho to per meter</label>
                   <input type="number" name="salePrice" value={formData.salePrice} onChange={handleChange} className="w-full p-2 border rounded-md" min="0" step="0.01" required disabled={isSubmitting} />
                 </div>
 
@@ -1617,13 +1619,13 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                   <textarea name="notes" value={formData.notes} onChange={handleChange} className="w-full p-2 border rounded-md" rows="3" placeholder="Additional notes about the sale" disabled={isSubmitting} />
                 </div>
 
-                {formData.quantity && formData.salePrice && (
+                {(formData.quantity || formData.meter) && formData.salePrice && (
                   <div className="md:col-span-2 p-3 bg-gray-50 rounded-md">
                     <h4 className="font-medium text-gray-700 mb-2">Sale Summary</h4>
                     <div className="grid grid-cols-2 gap-4 text-sm">
                       <div><span className="text-gray-600">Quantity:</span><span className="ml-2 font-medium">{formData.quantity}</span></div>
                       <div><span className="text-gray-600">Unit Price:</span><span className="ml-2 font-medium">{formatCurrency(formData.salePrice)}</span></div>
-                      <div className="col-span-2"><span className="text-gray-600">Total Amount:</span><span className="ml-2 font-bold text-lg">{formatCurrency(formData.quantity * formData.salePrice)}</span></div>
+                      <div className="col-span-2"><span className="text-gray-600">Total Amount:</span><span className="ml-2 font-bold text-lg">{formatCurrency(saleBasisQty * formData.salePrice)}</span>{Number(formData.meter) > 0 && <span className="ml-2 text-xs text-gray-500">(meter × rate)</span>}</div>
                     </div>
                   </div>
                 )}

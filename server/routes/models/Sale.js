@@ -205,11 +205,15 @@ SaleSchema.pre("save", async function (next) {
       }
     }
 
+    // Revenue basis: meter sale ho to per-meter rate, warna per-quantity
+    const meterSale = (this.saleMeter || 0) > 0
+    const revenueBase = meterSale ? this.saleMeter : this.saleQuantity
+
     // Calculate purchase stock value
     this.purchaseStockValue = this.purchaseQuantity * this.purchaseRate
 
     // Calculate sale stock value
-    this.saleStockValue = this.saleQuantity * this.saleRate
+    this.saleStockValue = revenueBase * this.saleRate
 
     this.netQuantity = this.saleQuantity - (this.returnedQuantity || 0)
 
@@ -221,7 +225,7 @@ SaleSchema.pre("save", async function (next) {
     // Legacy calculations for backward compatibility
     this.quantity = this.saleQuantity
     this.salePrice = this.saleRate
-    this.totalAmount = this.saleQuantity * this.saleRate
+    this.totalAmount = revenueBase * this.saleRate
 
     // Populate customer name from Asset model
     if (this.customer && (this.isNew || this.isModified("customer"))) {
@@ -264,7 +268,9 @@ SaleSchema.pre("save", async function (next) {
         }
 
         const costPrice = product.purchaseRate || this.purchaseRate || 0
-        this.profit = this.totalAmount - this.saleQuantity * costPrice
+        // Cost basis product ke rateBasis se: METER product + meter sale => meter, warna quantity
+        const costBase = meterSale && product.rateBasis === "METER" ? this.saleMeter : this.saleQuantity
+        this.profit = this.totalAmount - costBase * costPrice
 
         if (!this.purchaseRate) {
           this.purchaseRate = product.purchaseRate || 0

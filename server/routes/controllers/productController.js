@@ -144,7 +144,9 @@ const createProduct = async (req, res) => {
       }
     }
 
-    const purchaseAmount = quantity * purchaseRate
+    const meterValue = meter === undefined || meter === "" || meter === null ? 0 : Number(meter)
+    const rateBasis = meterValue > 0 ? "METER" : "QUANTITY"
+    const purchaseAmount = (rateBasis === "METER" ? meterValue : quantity) * purchaseRate
     const balanceAmount = purchaseAmount
 
     const productData = {
@@ -156,6 +158,7 @@ const createProduct = async (req, res) => {
       purchaseQuantity: quantity,
       purchaseAmount,
       balanceAmount,
+      rateBasis,
       totalSoldQuantity: 0,
       purchaseType,
     }
@@ -292,16 +295,20 @@ const updateProduct = async (req, res) => {
     if (category !== undefined) updateData.category = category
     if (purchaseRate !== undefined) {
       updateData.purchaseRate = purchaseRate
-      updateData.balanceAmount = currentProduct.quantity * purchaseRate
+      updateData.balanceAmount = (currentProduct.rateBasis === "METER" ? currentProduct.meter || 0 : currentProduct.quantity) * purchaseRate
     }
     if (saleRate !== undefined) updateData.saleRate = saleRate
     if (quantity !== undefined) {
       updateData.quantity = quantity
       const rate = purchaseRate !== undefined ? purchaseRate : currentProduct.purchaseRate
-      updateData.balanceAmount = quantity * rate
+      updateData.balanceAmount = (currentProduct.rateBasis === "METER" ? currentProduct.meter || 0 : quantity) * rate
     }
-    if (meter !== undefined)
+    if (meter !== undefined) {
       updateData.meter = meter === "" || meter === null ? 0 : Number(meter)
+      if (currentProduct.rateBasis === "METER") {
+        updateData.balanceAmount = updateData.meter * (purchaseRate !== undefined ? purchaseRate : currentProduct.purchaseRate)
+      }
+    }
     if (serialNumber !== undefined)
       updateData.serialNumber = serialNumber && serialNumber.trim() !== "" ? serialNumber.trim() : null
     if (expiryDate !== undefined) updateData.expiryDate = expiryDate ? new Date(expiryDate) : null

@@ -153,12 +153,13 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
         const saleRate = product.saleRate || 0
 
         // ✅ KEY FIX: Purchase Amount = Purchase Qty × Purchase Rate (always)
-        const purchaseAmount = purchaseQuantity * purchaseRate
+        const useMeterRate = product.rateBasis === "METER"
+        const purchaseAmount = (useMeterRate ? product.purchaseMeter || product.meter || 0 : purchaseQuantity) * purchaseRate
 
         // Balance = current remaining stock
         const balanceQuantity = product.quantity || 0
         // ✅ Balance Amount = Balance Qty × Purchase Rate
-        const balanceAmount = balanceQuantity * purchaseRate
+        const balanceAmount = (useMeterRate ? product.meter || 0 : balanceQuantity) * purchaseRate
 
         const totalSoldQuantity = product.totalSoldQuantity || (purchaseQuantity - balanceQuantity) || 0
 
@@ -422,8 +423,10 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
       if (!selectedVendor) { setError("Selected vendor not found"); return }
       if (!selectedPurchaseAccount) { setError("Selected purchase type not found"); return }
 
-      // ✅ Purchase Amount = qty × purchaseRate
-      const totalPurchaseAmount = qty * purchaseRate
+      // Purchase Amount: meter entered ho to rate per meter, warna qty × rate
+      const meterQty = formData.meter === "" ? 0 : Number(formData.meter)
+      const rateBasis = meterQty > 0 ? "METER" : "QUANTITY"
+      const totalPurchaseAmount = (rateBasis === "METER" ? meterQty : qty) * purchaseRate
 
       const productData = {
         name: formData.name.trim(),
@@ -433,7 +436,8 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
         quantity: qty,
         purchaseQuantity: qty, // ✅ Store original purchase qty
         serialNumber: formData.serialNumber,
-        meter: formData.meter === "" ? 0 : Number(formData.meter),
+        meter: meterQty,
+        rateBasis,
         vendorName: selectedVendor._id,
         vendorPhone: formData.vendorPhone,
         vendorBillNumber: formData.vendorBillNumber,
@@ -857,14 +861,14 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
               {["Date","GRN No.","Product Name","Category","Purchase Meter","Balance Meter","Vendor"].map(h => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
               ))}
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Than </th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Qty</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Rate</th>
               {/* ✅ KEY COLUMN: Purchase Amount = Qty × Rate */}
               <th className="px-4 py-3 text-right text-xs font-medium text-blue-600 uppercase tracking-wider bg-blue-50">
                 Purchase Amount
 
               </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Than </th>
+              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Qty</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Balance Amount</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Sale Rate</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Potential Profit</th>
@@ -1099,7 +1103,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                   <h3 className="text-lg font-medium text-gray-900 mb-3">Quantity & Pricing</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Than <span className="text-red-500">*</span></label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Quantity <span className="text-red-500">*</span></label>
                       <input type="number" name="quantity" value={formData.quantity} onChange={handleChange} required min="0"
                         className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Enter quantity" />
                     </div>

@@ -167,7 +167,7 @@ exports.createSale = async (req, res) => {
     try {
       await Notification.create({
         type: "sale", title: "Sale Recorded",
-        message: `Sale ${sale.invoice || "recorded"}: ${finalQuantity} ${product.name} for PKR ${(finalQuantity * finalSaleRate).toFixed(2)}`,
+        message: `Sale ${sale.invoice || "recorded"}: ${finalQuantity} ${product.name} for PKR ${((finalMeter > 0 ? finalMeter : finalQuantity) * finalSaleRate).toFixed(2)}`,
         priority: "medium", relatedId: sale._id, relatedModel: "Sale",
       })
     } catch (notifError) { console.warn("Failed to create sale notification:", notifError) }
