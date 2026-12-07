@@ -342,11 +342,11 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
     try {
       const returnQty = Number(returnFormData.returnQuantity)
       if (!returnQty || returnQty <= 0) {
-        setError("Return quantity must be greater than 0")
+        setError("Return Than must be greater than 0")
         return
       }
       if (returnQty > selectedProductForReturn.balanceQuantity) {
-        setError(`Cannot return more than available quantity (${selectedProductForReturn.balanceQuantity} units)`)
+        setError(`Cannot return more than available Than (${selectedProductForReturn.balanceQuantity} units)`)
         return
       }
       const returnData = {
@@ -415,7 +415,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
       if (!formData.category) { setError("Category is required"); return }
       if (!purchaseRate || purchaseRate < 0) { setError("Purchase rate is required"); return }
       if (!saleRate || saleRate < 0) { setError("Sale rate is required"); return }
-      if (qty === undefined || qty < 0) { setError("Quantity is required"); return }
+      if (qty === undefined || qty < 0) { setError("Than is required"); return }
       if (!formData.vendorName?.trim()) { setError("Vendor name is required"); return }
       if (!formData.purchasesType?.trim()) { setError("Purchases Type is required"); return }
 
@@ -782,7 +782,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
         <div className="bg-purple-50 p-4 rounded-lg">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-purple-600">Total Balance Quantity</p>
+              <p className="text-sm font-medium text-purple-600">Total Balance Than</p>
               <p className="text-xl font-bold text-purple-900">{subtotals.balanceQuantity} units</p>
             </div>
             <Package className="h-8 w-8 text-purple-600" />
@@ -999,9 +999,9 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
             <form onSubmit={handleReturnSubmit}>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Return Quantity <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Return Than <span className="text-red-500">*</span></label>
                   <input type="number" name="returnQuantity" value={returnFormData.returnQuantity} onChange={handleReturnChange} required min="1" max={selectedProductForReturn.balanceQuantity}
-                    className="w-full p-2 border rounded-md focus:ring-2 focus:ring-orange-500" placeholder="Enter quantity to return" />
+                    className="w-full p-2 border rounded-md focus:ring-2 focus:ring-orange-500" placeholder="Enter than to return" />
                   <p className="text-xs text-gray-500 mt-1">Maximum: {selectedProductForReturn.balanceQuantity} units</p>
                 </div>
                 <div>
@@ -1020,7 +1020,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                   <h4 className="font-semibold text-orange-900 mb-3">Return Summary (PRN)</h4>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="bg-white p-3 rounded border border-orange-100">
-                      <span className="text-xs font-medium text-gray-600">Return Quantity</span>
+                      <span className="text-xs font-medium text-gray-600">Return Than</span>
                       <div className="text-lg font-bold text-orange-900">{returnFormData.returnQuantity} units</div>
                     </div>
                     <div className="bg-white p-3 rounded border border-orange-100">
@@ -1102,12 +1102,12 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-medium text-gray-900 mb-3">Quantity & Pricing</h3>
+                  <h3 className="text-lg font-medium text-gray-900 mb-3">Than & Pricing</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Quantity <span className="text-red-500">*</span></label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Than <span className="text-red-500">*</span></label>
                       <input type="number" name="quantity" value={formData.quantity} onChange={handleChange} required min="0"
-                        className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Enter quantity" />
+                        className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Enter than" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Purchase Rate <span className="text-red-500">*</span></label>
@@ -1166,7 +1166,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                   <h4 className="font-semibold text-blue-900 mb-3">Purchase Summary</h4>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="bg-white p-3 rounded border border-blue-100">
-                      <span className="text-xs font-medium text-gray-600">Purchase Quantity</span>
+                      <span className="text-xs font-medium text-gray-600">Purchase Than</span>
                       <div className="text-lg font-bold text-blue-900">{Number(formData.quantity) || 0}</div>
                     </div>
                     <div className="bg-white p-3 rounded border border-blue-200 ring-2 ring-blue-300">
@@ -1177,7 +1177,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
                       </div>
                     </div>
                     <div className="bg-white p-3 rounded border border-blue-100">
-                      <span className="text-xs font-medium text-gray-600">Balance Quantity</span>
+                      <span className="text-xs font-medium text-gray-600">Balance Than</span>
                       <div className="text-lg font-bold text-green-900">{Number(formData.quantity) || 0}</div>
                     </div>
                     <div className="bg-white p-3 rounded border border-blue-100">
