@@ -782,9 +782,8 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
         <div className="bg-purple-50 p-4 rounded-lg">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-purple-600">Total Balance Than</p>
-              <p className="text-xl font-bold text-purple-900">{subtotals.balanceQuantity} units</p>
-              <p className="text-sm text-purple-700 mt-1">Balance Meter: {Number(subtotals.balanceMeter.toFixed(2))} m</p>
+              <p className="text-sm font-medium text-purple-600">Total Balance Meter</p>
+              <p className="text-xl font-bold text-purple-900">{subtotals.balanceMeter} Meters</p>
             </div>
             <Package className="h-8 w-8 text-purple-600" />
           </div>
