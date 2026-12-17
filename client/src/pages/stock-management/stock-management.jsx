@@ -765,9 +765,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-blue-600">Total Purchase Amount</p>
-              <p className="text-xs text-blue-400 mb-1">Purchase Meter × Rate (meter items), Qty × Rate (others)</p>
               <p className="text-xl font-bold text-blue-900">{formatCurrency(subtotals.purchaseAmount)}</p>
-              <p className="text-sm text-blue-700 mt-1">Total Purchase Meter: {Number(subtotals.purchaseMeter.toFixed(2))} m</p>
             </div>
             <TrendingUp className="h-8 w-8 text-blue-600" />
           </div>
@@ -776,7 +774,6 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-green-600">Total Balance Amount</p>
-              <p className="text-xs text-green-400 mb-1">Balance Meter × Rate (meter items), Qty × Rate (others)</p>
               <p className="text-xl font-bold text-green-900">{formatCurrency(subtotals.balanceAmount)}</p>
             </div>
             <TrendingUp className="h-8 w-8 text-green-600" />
@@ -787,7 +784,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
             <div>
               <p className="text-sm font-medium text-purple-600">Total Balance Than</p>
               <p className="text-xl font-bold text-purple-900">{subtotals.balanceQuantity} units</p>
-              <p className="text-sm text-purple-700 mt-1">Total Meter: {Number(subtotals.purchaseMeter.toFixed(2))} m · Balance Meter: {Number(subtotals.balanceMeter.toFixed(2))} m</p>
+              <p className="text-sm text-purple-700 mt-1">Balance Meter: {Number(subtotals.balanceMeter.toFixed(2))} m</p>
             </div>
             <Package className="h-8 w-8 text-purple-600" />
           </div>
