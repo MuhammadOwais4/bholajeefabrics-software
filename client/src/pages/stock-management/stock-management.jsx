@@ -692,6 +692,8 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
 
   const formatCurrency = (value) =>
     new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", minimumFractionDigits: 2 }).format(value || 0)
+  const formatWhole = (value) =>
+    new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 }).format(value || 0)
 
   if (loading) {
     return (
@@ -765,7 +767,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-blue-600">Total Purchase Amount</p>
-              <p className="text-xl font-bold text-blue-900">{formatCurrency(subtotals.purchaseAmount)}</p>
+              <p className="text-xl font-bold text-blue-900">{formatWhole(subtotals.purchaseAmount)}</p>
             </div>
             <TrendingUp className="h-8 w-8 text-blue-600" />
           </div>
@@ -774,7 +776,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-green-600">Total Balance Amount</p>
-              <p className="text-xl font-bold text-green-900">{formatCurrency(subtotals.balanceAmount)}</p>
+              <p className="text-xl font-bold text-green-900">{formatWhole(subtotals.balanceAmount)}</p>
             </div>
             <TrendingUp className="h-8 w-8 text-green-600" />
           </div>
