@@ -678,6 +678,8 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
 
   const subtotals = filteredEntries.reduce(
     (acc, entry) => ({
+      purchaseMeter: acc.purchaseMeter + (entry.purchaseMeter || 0),
+      balanceMeter: acc.balanceMeter + (entry.meter || 0),
       purchaseQuantity: acc.purchaseQuantity + entry.purchaseQuantity,
       purchaseAmount: acc.purchaseAmount + entry.purchaseAmount,
       balanceQuantity: acc.balanceQuantity + entry.balanceQuantity,
@@ -685,7 +687,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
       totalSoldQuantity: acc.totalSoldQuantity + entry.totalSoldQuantity,
       totalProfit: acc.totalProfit + (entry.profit || 0),
     }),
-    { purchaseQuantity: 0, purchaseAmount: 0, balanceQuantity: 0, balanceAmount: 0, totalSoldQuantity: 0, totalProfit: 0 },
+    { purchaseMeter: 0, balanceMeter: 0, purchaseQuantity: 0, purchaseAmount: 0, balanceQuantity: 0, balanceAmount: 0, totalSoldQuantity: 0, totalProfit: 0 },
   )
 
   const formatCurrency = (value) =>
@@ -784,6 +786,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
             <div>
               <p className="text-sm font-medium text-purple-600">Total Balance Than</p>
               <p className="text-xl font-bold text-purple-900">{subtotals.balanceQuantity} units</p>
+              <p className="text-sm text-purple-700 mt-1">Total Meter: {Number(subtotals.purchaseMeter.toFixed(2))} m · Balance Meter: {Number(subtotals.balanceMeter.toFixed(2))} m</p>
             </div>
             <Package className="h-8 w-8 text-purple-600" />
           </div>
@@ -920,7 +923,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
               ))
             ) : (
               <tr>
-                <td colSpan="13" className="px-4 py-8 text-center text-sm text-gray-500">
+                <td colSpan="15" className="px-4 py-8 text-center text-sm text-gray-500">
                   No products found. Add some products to get started.
                 </td>
               </tr>
@@ -929,7 +932,10 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           {filteredEntries.length > 0 && (
             <tfoot className="bg-gray-100">
               <tr>
-                <td colSpan="5" className="px-4 py-4 text-sm font-medium text-gray-900 text-right">Totals:</td>
+                <td colSpan="4" className="px-4 py-4 text-sm font-medium text-gray-900 text-right">Totals:</td>
+                <td className="px-4 py-4 whitespace-nowrap text-sm font-bold text-gray-900">{Number(subtotals.purchaseMeter.toFixed(2))} m</td>
+                <td className="px-4 py-4 whitespace-nowrap text-sm font-bold text-green-700">{Number(subtotals.balanceMeter.toFixed(2))} m</td>
+                <td className="px-4 py-4"></td>
                 <td className="px-4 py-4 text-sm font-bold text-gray-900 text-right">{subtotals.purchaseQuantity}</td>
                 <td className="px-4 py-4"></td>
                 {/* ✅ Total Purchase Amount in footer */}
