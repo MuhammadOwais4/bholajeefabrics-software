@@ -783,7 +783,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-purple-600">Total Balance Meter</p>
-              <p className="text-xl font-bold text-purple-900">{formatNumber(subtotals.balanceMeter)} Meters</p>
+              <p className="text-xl font-bold text-purple-900">{subtotals.balanceMeter} Meters</p>
             </div>
             <Package className="h-8 w-8 text-purple-600" />
           </div>
@@ -792,7 +792,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-orange-600">Total Products</p>
-              <p className="text-xl font-bold text-orange-900">{formatNumber(filteredEntries.length)}</p>
+              <p className="text-xl font-bold text-orange-900">{(filteredEntries.length)}</p>
             </div>
             <Filter className="h-8 w-8 text-orange-600" />
           </div>
