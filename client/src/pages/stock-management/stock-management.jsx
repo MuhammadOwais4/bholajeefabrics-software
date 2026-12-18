@@ -762,7 +762,7 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
       </div>
 
       {/* ✅ Summary Cards — Purchase Amount = Qty × Rate */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
         <div className="bg-blue-50 p-4 rounded-lg">
           <div className="flex items-center justify-between">
             <div>
@@ -786,9 +786,17 @@ const StockManagement = ({ onStockUpdate, onNotificationCreate }) => {
             <div>
               <p className="text-sm font-medium text-purple-600">Total Balance Meter</p>
               <p className="text-xl font-bold text-purple-900">{Math.round(subtotals.balanceMeter)} Meters</p>
-              <p className="text-sm text-purple-700 mt-1">Balance Than: {subtotals.balanceQuantity}</p>
             </div>
             <Package className="h-8 w-8 text-purple-600" />
+          </div>
+        </div>
+        <div className="bg-indigo-50 p-4 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-indigo-600">Total Balance Than</p>
+              <p className="text-xl font-bold text-indigo-900">{subtotals.balanceQuantity} units</p>
+            </div>
+            <Package className="h-8 w-8 text-indigo-600" />
           </div>
         </div>
         <div className="bg-orange-50 p-4 rounded-lg">
