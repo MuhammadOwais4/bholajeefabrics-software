@@ -111,6 +111,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
   const [returns, setReturns] = useState([])
   const [showReturns, setShowReturns] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
+  const [extraLines, setExtraLines] = useState([])
 
   // ─── Data Fetching ────────────────────────────────────────────────────────────
 
@@ -461,6 +462,89 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
     }
   }
 
+  const blankLine = () => ({ key: `${Date.now()}-${Math.random()}`, productId: "", quantity: "", meter: "", salePrice: "" })
+  const addLine = () => setExtraLines((prev) => [...prev, blankLine()])
+  const removeLine = (key) => setExtraLines((prev) => prev.filter((l) => l.key !== key))
+  const updateLine = (key, field, value) =>
+    setExtraLines((prev) => prev.map((l) => (l.key === key ? { ...l, [field]: value } : l)))
+
+  // Ek sale mein multiple products: har line ek alag sale record banti hai, sab ka customer/date/type same
+  const submitMultiSale = async (addAnother) => {
+    const allLines = [
+      { productId: formData.productId, quantity: formData.quantity, meter: formData.meter, salePrice: formData.salePrice },
+      ...extraLines,
+    ].filter((l) => l.productId)
+    if (allLines.length === 0) throw new Error("Please select a product")
+
+    const usedQty = {}
+    const usedMeter = {}
+    for (const l of allLines) {
+      const p = products.find((x) => (x._id || x.id) === l.productId)
+      if (!p) throw new Error("Har line par valid product select karein")
+      const q = Number(l.quantity) || 0
+      const m = Number(l.meter) || 0
+      if (!q && !m) throw new Error(`${p.name}: quantity ya meter dalein`)
+      if (!Number(l.salePrice)) throw new Error(`${p.name}: sale rate dalein`)
+      usedQty[l.productId] = (usedQty[l.productId] || 0) + q
+      usedMeter[l.productId] = (usedMeter[l.productId] || 0) + m
+      if (usedQty[l.productId] > (p.quantity || 0)) throw new Error(`${p.name}: sirf ${p.quantity || 0} stock mein hai`)
+      if (usedMeter[l.productId] > (p.meter || 0)) throw new Error(`${p.name}: sirf ${p.meter || 0} m stock mein hai`)
+    }
+
+    const created = []
+    let saveError = null
+    for (const l of allLines) {
+      const p = products.find((x) => (x._id || x.id) === l.productId)
+      try {
+        const result = await ApiHandler.createSale({
+          product:       l.productId,
+          itemName:      p.name,
+          date:          formData.date,
+          saleQuantity:  Number(l.quantity) || 0,
+          saleRate:      Number(l.salePrice),
+          saleAccount:   formData.saleAccount || "",
+          saleType:      formData.saleType || "",
+          quantity:      Number(l.quantity) || 0,
+          saleMeter:     Number(l.meter) || 0,
+          salePrice:     Number(l.salePrice),
+          customer:      formData.customer || null,
+          customerName:  formData.customerName || "",
+          customerPhone: formData.customerPhone || "",
+          notes:         formData.notes || "",
+        })
+        created.push(result.data)
+      } catch (err) {
+        saveError = err
+        break
+      }
+    }
+
+    if (created.length > 0) {
+      setSales((prev) => (Array.isArray(prev) ? [...prev, ...created] : created))
+    }
+    let fp = []
+    try {
+      const [f] = await Promise.all([fetchProducts(), fetchStockEntries()])
+      fp = Array.isArray(f) ? f : []
+    } catch (refreshError) {
+      console.warn("Failed to refresh data:", refreshError)
+    }
+
+    if (saveError) {
+      throw new Error(`${created.length} line save ho gayi. Baqi fail: ${saveError.message}`)
+    }
+
+    if (addAnother) {
+      const p = fp.find((x) => (x._id || x.id) === formData.productId)
+      setMaxQuantity(p ? p.quantity || 0 : 0)
+      setFormData((prev) => ({ ...prev, productId: "", quantity: "", meter: "", salePrice: "", notes: "" }))
+      setExtraLines([])
+      setLastSaved({ invoice: created[created.length - 1]?.invoice || null, count: created.length })
+    } else {
+      resetForm()
+    }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setIsSubmitting(true)
@@ -471,6 +555,10 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
     let savedInvoice = null
 
     try {
+      if (!isEditing && extraLines.length > 0) {
+        await submitMultiSale(addAnother)
+        return
+      }
       const product = products.find((p) => (p._id || p.id) === formData.productId)
       if (!product) throw new Error("Please select a valid product")
 
@@ -562,6 +650,7 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
   }
 
   const resetForm = () => {
+    setExtraLines([])
     setFormData({
       id: null,
       date: getCurrentDate(),
@@ -913,6 +1002,8 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
   const selectedProductMeter = products.find((p) => (p._id || p.id) === formData.productId)?.meter || 0
   // Meter entered ho to amount per meter, warna per quantity
   const saleBasisQty = Number(formData.meter) > 0 ? Number(formData.meter) : Number(formData.quantity) || 0
+  const multiLinesTotal = [{ quantity: formData.quantity, meter: formData.meter, salePrice: formData.salePrice }, ...extraLines]
+    .reduce((sum, l) => sum + ((Number(l.meter) > 0 ? Number(l.meter) : Number(l.quantity) || 0) * (Number(l.salePrice) || 0)), 0)
 
   const editableProducts = isEditing
     ? products.filter((p) => {
@@ -1619,6 +1710,42 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                   <textarea name="notes" value={formData.notes} onChange={handleChange} className="w-full p-2 border rounded-md" rows="3" placeholder="Additional notes about the sale" disabled={isSubmitting} />
                 </div>
 
+                {!isEditing && (
+                  <div className="md:col-span-2 space-y-3">
+                    {extraLines.map((line, idx) => (
+                      <div key={line.key} className="grid grid-cols-1 md:grid-cols-5 gap-2 p-3 border rounded-md bg-white">
+                        <div className="md:col-span-2">
+                          <label className="block text-xs font-medium text-gray-600 mb-1">Product {idx + 2}</label>
+                          <select value={line.productId} onChange={(e) => updateLine(line.key, "productId", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting}>
+                            <option value="">Select Product</option>
+                            {availableProducts.map((product) => (
+                              <option key={product._id || product.id} value={product._id || product.id}>
+                                {product.name} - Stock: {product.quantity || 0} - Meter: {product.meter || 0} m - PKR {product.saleRate || product.price || 0}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">Quantity</label>
+                          <input type="number" min="0" value={line.quantity} onChange={(e) => updateLine(line.key, "quantity", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting} />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">Meter (m)</label>
+                          <input type="number" min="0" step="0.01" value={line.meter} onChange={(e) => updateLine(line.key, "meter", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting} />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-gray-600 mb-1">Sale Price (PKR)</label>
+                          <input type="number" min="0" step="0.01" value={line.salePrice} onChange={(e) => updateLine(line.key, "salePrice", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting} />
+                          <button type="button" onClick={() => removeLine(line.key)} className="mt-1 text-xs text-red-600 hover:text-red-800" disabled={isSubmitting}>Remove</button>
+                        </div>
+                      </div>
+                    ))}
+                    <button type="button" onClick={addLine} className="px-3 py-2 border border-dashed border-blue-400 text-blue-600 rounded-md hover:bg-blue-50 text-sm" disabled={isSubmitting}>
+                      + Product add karein
+                    </button>
+                  </div>
+                )}
+
                 {(formData.quantity || formData.meter) && formData.salePrice && (
                   <div className="md:col-span-2 p-3 bg-gray-50 rounded-md">
                     <h4 className="font-medium text-gray-700 mb-2">Sale Summary</h4>
@@ -1627,6 +1754,12 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
                       <div><span className="text-gray-600">Unit Price:</span><span className="ml-2 font-medium">{formatCurrency(formData.salePrice)}</span></div>
                       <div className="col-span-2"><span className="text-gray-600">Total Amount:</span><span className="ml-2 font-bold text-lg">{formatCurrency(saleBasisQty * formData.salePrice)}</span>{Number(formData.meter) > 0 && <span className="ml-2 text-xs text-gray-500">(meter × rate)</span>}</div>
                     </div>
+                  </div>
+                )}
+                {!isEditing && extraLines.length > 0 && (
+                  <div className="md:col-span-2 p-3 bg-green-50 border border-green-200 rounded-md flex justify-between items-center">
+                    <span className="text-sm text-green-800 font-medium">Sab products ka total ({extraLines.length + 1} lines)</span>
+                    <span className="font-bold text-lg text-green-900">{formatCurrency(multiLinesTotal)}</span>
                   </div>
                 )}
               </div>
