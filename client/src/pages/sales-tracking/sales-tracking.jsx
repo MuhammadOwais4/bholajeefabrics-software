@@ -468,16 +468,18 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
   const updateLine = (key, field, value) =>
     setExtraLines((prev) => prev.map((l) => (l.key === key ? { ...l, [field]: value } : l)))
 
-  // Ek sale mein multiple products: har line ek alag sale record banti hai, sab ka customer/date/type same
+  // Ek sale mein multiple products: ek hi request, ek hi invoice group (backend har line ko alag sale record karta hai)
   const submitMultiSale = async (addAnother) => {
     const allLines = [
       { productId: formData.productId, quantity: formData.quantity, meter: formData.meter, salePrice: formData.salePrice },
       ...extraLines,
     ].filter((l) => l.productId)
     if (allLines.length === 0) throw new Error("Please select a product")
+    if (!formData.customer) throw new Error("Customer select karein. Customer ke bina is invoice ki entry General Ledger mein nahi aayegi")
 
     const usedQty = {}
     const usedMeter = {}
+    const items = []
     for (const l of allLines) {
       const p = products.find((x) => (x._id || x.id) === l.productId)
       if (!p) throw new Error("Har line par valid product select karein")
@@ -489,39 +491,23 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
       usedMeter[l.productId] = (usedMeter[l.productId] || 0) + m
       if (usedQty[l.productId] > (p.quantity || 0)) throw new Error(`${p.name}: sirf ${p.quantity || 0} stock mein hai`)
       if (usedMeter[l.productId] > (p.meter || 0)) throw new Error(`${p.name}: sirf ${p.meter || 0} m stock mein hai`)
+      items.push({ product: l.productId, itemName: p.name, saleQuantity: q, saleMeter: m, saleRate: Number(l.salePrice) })
     }
 
-    const created = []
-    let saveError = null
-    for (const l of allLines) {
-      const p = products.find((x) => (x._id || x.id) === l.productId)
-      try {
-        const result = await ApiHandler.createSale({
-          product:       l.productId,
-          itemName:      p.name,
-          date:          formData.date,
-          saleQuantity:  Number(l.quantity) || 0,
-          saleRate:      Number(l.salePrice),
-          saleAccount:   formData.saleAccount || "",
-          saleType:      formData.saleType || "",
-          quantity:      Number(l.quantity) || 0,
-          saleMeter:     Number(l.meter) || 0,
-          salePrice:     Number(l.salePrice),
-          customer:      formData.customer || null,
-          customerName:  formData.customerName || "",
-          customerPhone: formData.customerPhone || "",
-          notes:         formData.notes || "",
-        })
-        created.push(result.data)
-      } catch (err) {
-        saveError = err
-        break
-      }
-    }
+    const result = await ApiHandler.createSale({
+      items,
+      date:          formData.date,
+      saleAccount:   formData.saleAccount || "",
+      saleType:      formData.saleType || "",
+      customer:      formData.customer || null,
+      customerName:  formData.customerName || "",
+      customerPhone: formData.customerPhone || "",
+      notes:         formData.notes || "",
+    })
 
-    if (created.length > 0) {
-      setSales((prev) => (Array.isArray(prev) ? [...prev, ...created] : created))
-    }
+    const created = Array.isArray(result.lines) ? result.lines : result.data ? [result.data] : []
+    setSales((prev) => (Array.isArray(prev) ? [...prev, ...created] : created))
+
     let fp = []
     try {
       const [f] = await Promise.all([fetchProducts(), fetchStockEntries()])
@@ -530,16 +516,12 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
       console.warn("Failed to refresh data:", refreshError)
     }
 
-    if (saveError) {
-      throw new Error(`${created.length} line save ho gayi. Baqi fail: ${saveError.message}`)
-    }
-
     if (addAnother) {
       const p = fp.find((x) => (x._id || x.id) === formData.productId)
       setMaxQuantity(p ? p.quantity || 0 : 0)
       setFormData((prev) => ({ ...prev, productId: "", quantity: "", meter: "", salePrice: "", notes: "" }))
       setExtraLines([])
-      setLastSaved({ invoice: created[created.length - 1]?.invoice || null, count: created.length })
+      setLastSaved({ invoice: result.invoiceGroup || null, count: created.length })
     } else {
       resetForm()
     }

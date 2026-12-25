@@ -9,6 +9,13 @@ const SaleSchema = new mongoose.Schema(
       sparse: true,
       trim: true,
     },
+    // Ek invoice ki saari lines is field se group hoti hain (multi-product sale)
+    invoiceGroup: {
+      type: String,
+      trim: true,
+      default: "",
+      index: true,
+    },
     date: {
       type: Date,
       required: [true, "Date is required"],
@@ -113,7 +120,7 @@ const SaleSchema = new mongoose.Schema(
     quantity: {
       type: Number,
       required: [true, "Quantity is required"],
-      min: [1, "Quantity must be at least 1"],
+      min: [0, "Quantity cannot be negative"],
     },
     salePrice: {
       type: Number,

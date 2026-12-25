@@ -100,94 +100,136 @@ exports.getSale = async (req, res) => {
   }
 }
 
-// Create new sale
+// Next invoice group number (INV-0001, INV-0002 ...)
+const nextInvoiceGroup = async () => {
+  const last = await Sale.findOne({ invoice: { $regex: /^INV-\d+/ } })
+    .sort({ invoice: -1 })
+    .select("invoice invoiceGroup")
+    .lean()
+  let invoiceNumber = 1
+  const match = ((last && (last.invoiceGroup || last.invoice)) || "").match(/^INV-(\d+)/)
+  if (match) invoiceNumber = Number.parseInt(match[1], 10) + 1
+  return `INV-${String(invoiceNumber).padStart(4, "0")}`
+}
+
+// Create new sale: single line (purana format) ya multiple lines (body.items) — sab ek hi invoice group mein
 exports.createSale = async (req, res) => {
+  const created = []
   try {
-    const {
-      product: productId,
-      quantity,
-      saleQuantity,
-      salePrice,
-      saleRate,
-      itemName,
-      date,
-      customer,        // ← YEH ADD KARO
-      customerName,
-      customerPhone,
-      notes,
-      saleType,
-      saleAccount,
-      saleMeter,
-    } = req.body
+    const body = req.body || {}
+    const rawItems = Array.isArray(body.items) && body.items.length > 0 ? body.items : [body]
 
-    const finalQuantity = Number.parseInt(saleQuantity || quantity) || 0
-    const finalMeter = Number.parseFloat(saleMeter) || 0
-    const finalSaleRate = saleRate || salePrice
-
-    if (!productId || (!finalQuantity && !finalMeter) || !finalSaleRate) {
-      return res.status(400).json({ success: false, message: "Product, sale quantity or meter, and sale rate are required" })
-    }
-
-    if (customerPhone && !/^\+?[1-9]\d{1,14}$/.test(customerPhone)) {
+    if (body.customerPhone && !/^\+?[1-9]\d{1,14}$/.test(body.customerPhone)) {
       return res.status(400).json({ success: false, message: "Please enter a valid phone number" })
     }
 
-    const product = await Product.findById(productId)
-    if (!product) return res.status(404).json({ success: false, message: "Product not found" })
-    if (finalQuantity > 0 && product.quantity < finalQuantity) {
-      return res.status(400).json({ success: false, message: `Not enough stock available. Only ${product.quantity} units in stock.` })
+    const lines = []
+    for (const item of rawItems) {
+      const finalQuantity = Number.parseInt(item.saleQuantity || item.quantity) || 0
+      const finalMeter = Number.parseFloat(item.saleMeter) || 0
+      const finalSaleRate = Number.parseFloat(item.saleRate || item.salePrice) || 0
+      if (!item.product || (!finalQuantity && !finalMeter) || !finalSaleRate) {
+        return res.status(400).json({ success: false, message: "Product, sale quantity or meter, and sale rate are required" })
+      }
+      lines.push({ productId: String(item.product), itemName: item.itemName, finalQuantity, finalMeter, finalSaleRate })
     }
-    if (finalMeter > 0 && (product.meter || 0) < finalMeter) {
-      return res.status(400).json({ success: false, message: `Not enough meter available. Only ${product.meter || 0} m in stock.` })
+
+    // Stock check: same product ki sari lines ka total dekha jata hai
+    const products = new Map()
+    const needQty = new Map()
+    const needMeter = new Map()
+    for (const l of lines) {
+      if (!products.has(l.productId)) {
+        const p = await Product.findById(l.productId)
+        if (!p) return res.status(404).json({ success: false, message: "Product not found" })
+        products.set(l.productId, p)
+      }
+      needQty.set(l.productId, (needQty.get(l.productId) || 0) + l.finalQuantity)
+      needMeter.set(l.productId, (needMeter.get(l.productId) || 0) + l.finalMeter)
+    }
+    for (const [id, p] of products) {
+      if ((needQty.get(id) || 0) > 0 && p.quantity < needQty.get(id)) {
+        return res.status(400).json({ success: false, message: `Not enough stock available for ${p.name}. Only ${p.quantity} units in stock.` })
+      }
+      if ((needMeter.get(id) || 0) > 0 && (p.meter || 0) < needMeter.get(id)) {
+        return res.status(400).json({ success: false, message: `Not enough meter available for ${p.name}. Only ${p.meter || 0} m in stock.` })
+      }
     }
 
-    const sale = await Sale.create({
-      product:       productId,
-      itemName:      itemName || product.name,
-      saleQuantity:  finalQuantity,
-      saleMeter:     finalMeter,
-      saleRate:      Number.parseFloat(finalSaleRate),
-      quantity:      Number.parseInt(finalQuantity),
-      salePrice:     Number.parseFloat(finalSaleRate),
-      date:          date || new Date(),
-      customer:      customer || null,       // ← YEH ADD KARO (ObjectId save hoga)
-      customerName:  customerName || "",
-      customerPhone: customerPhone || "",
-      notes:         notes || "",
-      saleType:      saleType || "",
-      saleAccount:   saleAccount || null,
-    })
+    const groupInvoice = await nextInvoiceGroup()
+    const multi = lines.length > 1
 
-    product.quantity -= finalQuantity
-    product.meter = Math.max(0, (product.meter || 0) - finalMeter)
-    await product.save()
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]
+      const p = products.get(l.productId)
+      const sale = await Sale.create({
+        invoice:       multi ? `${groupInvoice}-${String(i + 1).padStart(2, "0")}` : groupInvoice,
+        invoiceGroup:  groupInvoice,
+        product:       l.productId,
+        itemName:      l.itemName || p.name,
+        saleQuantity:  l.finalQuantity,
+        saleMeter:     l.finalMeter,
+        saleRate:      l.finalSaleRate,
+        quantity:      l.finalQuantity,
+        salePrice:     l.finalSaleRate,
+        date:          body.date || new Date(),
+        customer:      body.customer || null,
+        customerName:  body.customerName || "",
+        customerPhone: body.customerPhone || "",
+        notes:         body.notes || "",
+        saleType:      body.saleType || "",
+        saleAccount:   body.saleAccount || null,
+      })
+      created.push(sale)
+    }
 
-    const populatedSale = await Sale.findById(sale._id).populate("product", "name purchaseRate saleRate meter")
+    for (const [id, p] of products) {
+      p.quantity -= needQty.get(id) || 0
+      p.meter = Math.max(0, (p.meter || 0) - (needMeter.get(id) || 0))
+      await p.save()
+    }
 
+    const populated = await Promise.all(
+      created.map((s) => Sale.findById(s._id).populate("product", "name purchaseRate saleRate meter")),
+    )
+
+    const groupTotal = created.reduce((sum, s) => sum + (s.totalAmount || 0), 0)
+    const notifMessage = multi
+      ? `Sale ${groupInvoice}: ${lines.length} products for PKR ${groupTotal.toFixed(2)}`
+      : `Sale ${groupInvoice}: ${lines[0].finalQuantity} ${products.get(lines[0].productId).name} for PKR ${groupTotal.toFixed(2)}`
     try {
       await Notification.create({
-        type: "sale", title: "Sale Recorded",
-        message: `Sale ${sale.invoice || "recorded"}: ${finalQuantity} ${product.name} for PKR ${((finalMeter > 0 ? finalMeter : finalQuantity) * finalSaleRate).toFixed(2)}`,
-        priority: "medium", relatedId: sale._id, relatedModel: "Sale",
+        type: "sale", title: "Sale Recorded", message: notifMessage,
+        priority: "medium", relatedId: created[0]._id, relatedModel: "Sale",
       })
     } catch (notifError) { console.warn("Failed to create sale notification:", notifError) }
 
-    const threshold = product.lowStockThreshold || 5
-    if (product.quantity <= threshold) {
-      try {
-        await Notification.create({
-          type: "lowStock", title: "Low Stock Alert",
-          message: `Low stock alert: ${product.name} (${product.quantity} remaining)`,
-          priority: "high", relatedId: product._id, relatedModel: "Product",
-        })
-      } catch (notifError) { console.warn("Failed to create low stock notification:", notifError) }
+    for (const [, p] of products) {
+      const threshold = p.lowStockThreshold || 5
+      if (p.quantity <= threshold) {
+        try {
+          await Notification.create({
+            type: "lowStock", title: "Low Stock Alert",
+            message: `Low stock alert: ${p.name} (${p.quantity} remaining)`,
+            priority: "high", relatedId: p._id, relatedModel: "Product",
+          })
+        } catch (notifError) { console.warn("Failed to create low stock notification:", notifError) }
+      }
     }
 
     res.status(201).json({
-      success: true, data: populatedSale,
-      message: `Sale recorded successfully with Invoice: ${sale.invoice}`,
+      success: true,
+      data: populated[0],
+      lines: populated,
+      invoiceGroup: groupInvoice,
+      message: `Sale recorded successfully with Invoice: ${groupInvoice}`,
     })
   } catch (error) {
+    // Kuch fail hua to is request ki bani hui sale lines wapas hata do
+    if (created.length > 0) {
+      await Sale.deleteMany({ _id: { $in: created.map((s) => s._id) } })
+        .catch((e) => console.warn("Rollback of partial sale failed:", e))
+    }
     console.error("Error in createSale:", error)
     if (error.code === 11000) return res.status(400).json({ success: false, message: "Duplicate invoice number. Please try again." })
     if (error.name === "ValidationError") {

@@ -333,41 +333,53 @@ const getAccountLedger = async (req, res) => {
     //         — dono ek saath ek account mein kabhi nahi.
     // ══════════════════════════════════════════════════════════════════════════
     if (!isDiscountAccount && !isTaxAcc && accountCategory !== "Liabilities" && accountCategory !== "Expenses") {
-      const sales = await Sale.find({ createdAt: { $gte: from, $lte: to } }).lean()
+      const sales = await Sale.find({ createdAt: { $gte: from, $lte: to } }).sort({ createdAt: 1, _id: 1 }).lean()
 
-      // ✅ Track which sale+side already pushed — prevent any accidental duplicate
+      // Ek invoice ki saari lines (invoiceGroup) ek hi ledger entry banengi; purani sales apni invoice se alag rahengi
+      const saleGroups = new Map()
+      sales.forEach((sale) => {
+        const gKey = sale.invoiceGroup || sale.invoice || String(sale._id)
+        if (!saleGroups.has(gKey)) saleGroups.set(gKey, [])
+        saleGroups.get(gKey).push(sale)
+      })
+
       const processedSaleKeys = new Set()
 
-      sales.forEach((sale) => {
-        const customerName = sale.customerName || ""
+      saleGroups.forEach((lines, gKey) => {
+        const first = lines[0]
+        const customerName = first.customerName || ""
         if (customerName.toLowerCase().includes("test")) return
-        const amount = parseFloat(sale.totalAmount || 0)
+        const amount = lines.reduce((sum, l) => sum + parseFloat(l.totalAmount || 0), 0)
+        const voucherNo = first.invoiceGroup || first.invoice || "N/A"
+        const isMulti = lines.length > 1
+        const itemNames = [...new Set(lines.map((l) => l.itemName).filter(Boolean))]
+        const itemText = isMulti ? `${lines.length} items: ${itemNames.join(", ")}` : ""
 
         // Customer side (Assets) — receivable debit
         if (accountCategory === "Assets" && matchAccount(customerName, accountCode, accountName)) {
-          const key = `sale-${sale._id}-customer`
+          const key = `sale-${gKey}-customer`
           if (processedSaleKeys.has(key)) return
           processedSaleKeys.add(key)
           runningBalance += normalBalance === "debit" ? amount : -amount
           ledgerEntries.push({
-            id: key, date: sale.createdAt,
-            voucherNo: sale.invoice || "N/A", voucherType: "Sale",
-            description: `${sale.saleType || "Sale"} - ${sale.notes || sale.customerName}`,
-            debit: amount, credit: 0, balance: runningBalance, grn: null, sourceId: sale._id,
+            id: key, date: first.createdAt,
+            voucherNo, voucherType: "Sale",
+            description: `${first.saleType || "Sale"} - ${isMulti ? itemText : first.notes || first.customerName}`,
+            debit: amount, credit: 0, balance: runningBalance, grn: null, sourceId: first._id,
           })
         }
 
         // Revenue side — credit
-        if (accountCategory === "Revenue" && matchAccount(sale.saleType || "", accountCode, accountName)) {
-          const key = `sale-${sale._id}-revenue`
+        if (accountCategory === "Revenue" && matchAccount(first.saleType || "", accountCode, accountName)) {
+          const key = `sale-${gKey}-revenue`
           if (processedSaleKeys.has(key)) return
           processedSaleKeys.add(key)
           runningBalance += normalBalance === "debit" ? -amount : amount
           ledgerEntries.push({
-            id: key, date: sale.createdAt,
-            voucherNo: sale.invoice || "N/A", voucherType: "Sale",
-            description: `Sale to ${customerName} - ${sale.notes || "Sale"}`,
-            debit: 0, credit: amount, balance: runningBalance, grn: null, sourceId: sale._id,
+            id: key, date: first.createdAt,
+            voucherNo, voucherType: "Sale",
+            description: `Sale to ${customerName} - ${isMulti ? itemText : first.notes || "Sale"}`,
+            debit: 0, credit: amount, balance: runningBalance, grn: null, sourceId: first._id,
           })
         }
       })
