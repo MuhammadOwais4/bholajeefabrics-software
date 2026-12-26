@@ -1694,50 +1694,58 @@ const SalesTracking = ({ onSaleComplete, onNotification }) => {
 
                 {!isEditing && (
                   <div className="md:col-span-2 space-y-3">
-                    {extraLines.map((line, idx) => (
-                      <div key={line.key} className="grid grid-cols-1 md:grid-cols-5 gap-2 p-3 border rounded-md bg-white">
-                        <div className="md:col-span-2">
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Product {idx + 2}</label>
-                          <select value={line.productId} onChange={(e) => updateLine(line.key, "productId", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting}>
-                            <option value="">Select Product</option>
-                            {availableProducts.map((product) => (
-                              <option key={product._id || product.id} value={product._id || product.id}>
-                                {product.name} - Stock: {product.quantity || 0} - Meter: {product.meter || 0} m - PKR {product.saleRate || product.price || 0}
-                              </option>
-                            ))}
-                          </select>
+                    {extraLines.map((line, idx) => {
+                      const lp = products.find((x) => (x._id || x.id) === line.productId)
+                      const lineQty = Number(line.quantity) || 0
+                      const lineMeter = Number(line.meter) || 0
+                      const lineBasis = lineMeter > 0 ? lineMeter : lineQty
+                      return (
+                        <div key={line.key} className="p-3 border rounded-md bg-white space-y-3">
+                          <div className="flex justify-between items-center">
+                            <h4 className="font-medium text-gray-700">Product {idx + 2}</h4>
+                            <button type="button" onClick={() => removeLine(line.key)} className="text-sm text-red-600 hover:text-red-800" disabled={isSubmitting}>Remove</button>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Product</label>
+                            <select value={line.productId} onChange={(e) => updateLine(line.key, "productId", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting}>
+                              <option value="">Select Product</option>
+                              {availableProducts.map((product) => (
+                                <option key={product._id || product.id} value={product._id || product.id}>
+                                  {product.name} - Stock: {product.quantity || 0} - Meter: {product.meter || 0} m - PKR {product.saleRate || product.price || 0}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Quantity {lp && <span className="text-gray-500 font-normal">(Max: {lp.quantity || 0})</span>}</label>
+                              <input type="number" name={`lineQty-${line.key}`} value={line.quantity} onChange={(e) => updateLine(line.key, "quantity", e.target.value)} className="w-full p-2 border rounded-md" min="0" max={lp?.quantity || undefined} disabled={isSubmitting} />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">Meter (m) {lp && <span className="text-gray-500 font-normal">(Max: {lp.meter || 0} m)</span>}</label>
+                              <input type="number" name={`lineMeter-${line.key}`} value={line.meter} onChange={(e) => updateLine(line.key, "meter", e.target.value)} className="w-full p-2 border rounded-md" min="0" max={lp?.meter || undefined} step="0.01" disabled={isSubmitting} />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Sale Price (PKR) {lineMeter > 0 && <span className="text-gray-500 font-normal">— meter entered ho to per meter</span>}</label>
+                            <input type="number" name={`lineRate-${line.key}`} value={line.salePrice} onChange={(e) => updateLine(line.key, "salePrice", e.target.value)} className="w-full p-2 border rounded-md" min="0" step="0.01" disabled={isSubmitting} />
+                          </div>
+                          {lineBasis > 0 && Number(line.salePrice) > 0 && (
+                            <div className="p-2 bg-gray-50 rounded-md text-sm">
+                              <span className="text-gray-600">Line Total:</span>
+                              <span className="ml-2 font-semibold">{formatCurrency(lineBasis * Number(line.salePrice))}</span>
+                              {lineMeter > 0 && <span className="ml-2 text-xs text-gray-500">(meter × rate)</span>}
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Quantity</label>
-                          <input type="number" min="0" value={line.quantity} onChange={(e) => updateLine(line.key, "quantity", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting} />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Meter (m)</label>
-                          <input type="number" min="0" step="0.01" value={line.meter} onChange={(e) => updateLine(line.key, "meter", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting} />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-gray-600 mb-1">Sale Price (PKR)</label>
-                          <input type="number" min="0" step="0.01" value={line.salePrice} onChange={(e) => updateLine(line.key, "salePrice", e.target.value)} className="w-full p-2 border rounded-md" disabled={isSubmitting} />
-                          <button type="button" onClick={() => removeLine(line.key)} className="mt-1 text-xs text-red-600 hover:text-red-800" disabled={isSubmitting}>Remove</button>
-                        </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                     <button type="button" onClick={addLine} className="px-3 py-2 border border-dashed border-blue-400 text-blue-600 rounded-md hover:bg-blue-50 text-sm" disabled={isSubmitting}>
                       + Product add karein
                     </button>
                   </div>
                 )}
 
-                {(formData.quantity || formData.meter) && formData.salePrice && (
-                  <div className="md:col-span-2 p-3 bg-gray-50 rounded-md">
-                    <h4 className="font-medium text-gray-700 mb-2">Sale Summary</h4>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div><span className="text-gray-600">Quantity:</span><span className="ml-2 font-medium">{formData.quantity}</span></div>
-                      <div><span className="text-gray-600">Unit Price:</span><span className="ml-2 font-medium">{formatCurrency(formData.salePrice)}</span></div>
-                      <div className="col-span-2"><span className="text-gray-600">Total Amount:</span><span className="ml-2 font-bold text-lg">{formatCurrency(saleBasisQty * formData.salePrice)}</span>{Number(formData.meter) > 0 && <span className="ml-2 text-xs text-gray-500">(meter × rate)</span>}</div>
-                    </div>
-                  </div>
-                )}
                 {!isEditing && extraLines.length > 0 && (
                   <div className="md:col-span-2 p-3 bg-green-50 border border-green-200 rounded-md flex justify-between items-center">
                     <span className="text-sm text-green-800 font-medium">Sab products ka total ({extraLines.length + 1} lines)</span>
